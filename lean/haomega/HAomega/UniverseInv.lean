@@ -211,21 +211,21 @@ theorem inv_cauchy_comm (A B : Nat → Rat) (n : Nat) :
       ∑ i ∈ Finset.range (n + 1), B i * A (n - i) := by
   refine Finset.sum_bij (fun i _ ↦ n - i) ?_ ?_ ?_ ?_
   · intro i hi
-    dsimp
+    try dsimp
     rw [Finset.mem_range] at hi ⊢
     omega
   · intro i₁ hi₁ i₂ hi₂ h
     rw [Finset.mem_range] at hi₁ hi₂
-    dsimp at h
+    try dsimp at h
     omega
   · intro k hk
     rw [Finset.mem_range] at hk
-    refine ⟨n - k, ?_, by dsimp; omega⟩
+    refine ⟨n - k, ?_, by omega⟩
     rw [Finset.mem_range]
     omega
   · intro i hi
     rw [Finset.mem_range] at hi
-    dsimp
+    try dsimp
     have hsub : n - (n - i) = i := by omega
     rw [hsub, mul_comm]
 

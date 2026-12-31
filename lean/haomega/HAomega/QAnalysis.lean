@@ -301,7 +301,7 @@ theorem etaAux_spec (L : Q) (fuel : Nat) : ∀ acc : Nat,
     (D.toQ (D.pow2neg (acc + fuel))).val ≤ (Q.div L (Q.ofNat 2)).val →
     (D.toQ (D.pow2neg (etaAux L acc fuel))).val ≤ (Q.div L (Q.ofNat 2)).val := by
   induction fuel with
-  | zero => intro acc h; simpa using h
+  | zero => intro acc h; exact h
   | succ n ih =>
     intro acc h
     simp only [etaAux]
@@ -539,7 +539,7 @@ from there a step lemma is one rewrite. -/
 theorem sumQ_eq_foldl (g : Nat → Q) (n : Nat) :
     sumQ g n = (List.range n).foldl (fun acc i ↦ Q.add acc (g i)) Q.zero := by
   unfold sumQ
-  simp [Std.Range.forIn_eq_forIn_range', List.range_eq_range']
+  simp [List.range_eq_range']
 
 theorem sumQ_zero (g : Nat → Q) : sumQ g 0 = Q.zero := by
   rw [sumQ_eq_foldl]; simp
@@ -567,7 +567,7 @@ theorem ceilLog2Aux_spec (L : Q) (fuel : Nat) : ∀ acc : Nat,
     L.val ≤ (twoPowQ (acc + fuel)).val →
     L.val ≤ (twoPowQ (ceilLog2Aux L acc fuel)).val := by
   induction fuel with
-  | zero => intro acc h; simpa using h
+  | zero => intro acc h; exact h
   | succ n ih =>
     intro acc h
     simp only [ceilLog2Aux]

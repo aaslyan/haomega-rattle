@@ -107,7 +107,7 @@ theorem stp_residual_zero_lt (F : List JExprN)
   have hcongr := sfst_sbdEvalExpr_congr F[v] F.length hpv.1
     (fun u ↦ rctTrunc N (c u)) c m fun u _ j hj ↦ by
       have hjN : j < N := by omega
-      dsimp only
+      try dsimp only
       rw [rctTrunc_lt hjN]
   rw [hcongr, sub_self]
 

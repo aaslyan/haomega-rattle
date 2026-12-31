@@ -1,0 +1,152 @@
+-- The integers of Rattle's contracts against Lean's, both built on the same natural numbers.
+from RattleGenerated.Prelude use ThisTarget
+mod Integers ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌-◌, ◌/◌
+from RattleGenerated.Prelude use Bool, cond, false, refl, true, ◌≡◌
+from RattleIntegers.Integer use difference, ltb_ℤ, magnitude, neg_ℤ, negative, negsuc, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from Rattle.engines_sound.specs use int
+from std.Path use ap, ap₂, sym, ◌∙◌
+use ml.Base.Int as I
+use ml.Base.Nat as N
+use ml.Base.NatLaws as NL
+use ml.Init.Data.Int.Basic as IB
+use ml.Init.Data.Int.DivMod.Basic as DB
+use ml.Plain as plain
+from native.Bool use leb
+
+plus_flip : (a b : ℕ) → b + a ≡ a + b
+plus_flip a b = omega
+
+times_flip : (a b : ℕ) → b * a ≡ a * b
+times_flip a b = grind
+
+pub add_native : (a b : ℕ) → N.Nat-add a b ≡ a + b
+add_native a b = NL.Nat-add_native a b ∙ plus_flip a b
+
+pub mul_native : (a b : ℕ) → N.Nat-mul a b ≡ a * b
+mul_native a b = NL.Nat-mul_native a b ∙ times_flip a b
+
+pub neg_of_nat_to : (n : ℕ) → IB.Int-neg_of_nat n ≡ int (negative n)
+neg_of_nat_to zero = refl
+neg_of_nat_to (suc n) = refl
+
+pub neg_to : (a : ℤ) → IB.Int-neg (int a) ≡ int (neg_ℤ a)
+neg_to (pos n) = neg_of_nat_to n
+neg_to (negsuc n) = refl
+
+difference_to : (m n : ℕ) → IB.Int-sub_nat_nat m n ≡ int (difference m n)
+difference_to m n =
+    (λ i. elim (NL.Nat-sub_native n m i) as (λ _. I.ℤ) [
+      | zero ↦ I.of_nat (NL.Nat-sub_native m n i)
+      | suc x ↦ I.neg_succ x
+    ])
+    ∙ go (n - m) refl
+  where
+    go : (k : ℕ)
+        → n - m ≡ k
+        → elim k as (λ _. I.ℤ) [ zero ↦ I.of_nat (m - n) | suc x ↦ I.neg_succ x ] ≡ int (difference m n)
+    go zero e = ap (λ b. int (cond b (pos (m - n)) (negsuc (n - suc m)))) (sym yes')
+      where
+        yes' : leb n m ≡ true
+        yes' = grind
+    go (suc x) e =
+        ap I.neg_succ x_is ∙ ap (λ b. int (cond b (pos (m - n)) (negsuc (n - suc m)))) (sym no')
+      where
+        x_is : x ≡ n - suc m
+        x_is = omega
+
+        no' : leb n m ≡ false
+        no' = grind
+
+pub add_to : (a b : ℤ) → IB.Int-add (int a) (int b) ≡ int (a +ℤ b)
+add_to (pos m) (pos n) = ap I.of_nat (add_native m n)
+add_to (pos m) (negsuc n) = difference_to m (suc n)
+add_to (negsuc m) (pos n) = difference_to n (suc m)
+add_to (negsuc m) (negsuc n) = ap (λ k. I.neg_succ (suc k)) (add_native m n)
+
+pub sub_to : (a b : ℤ) → IB.Int-sub (int a) (int b) ≡ int (a -ℤ b)
+sub_to a b = ap (IB.Int-add (int a)) (neg_to b) ∙ add_to a (neg_ℤ b)
+
+pub mul_to : (a b : ℤ) → IB.Int-mul (int a) (int b) ≡ int (a *ℤ b)
+mul_to (pos m) (pos n) = ap I.of_nat (mul_native m n)
+mul_to (pos m) (negsuc n) = ap IB.Int-neg_of_nat (mul_native m (suc n)) ∙ neg_of_nat_to _
+mul_to (negsuc m) (pos n) = ap IB.Int-neg_of_nat (mul_native (suc m) n) ∙ neg_of_nat_to _
+mul_to (negsuc m) (negsuc n) = ap I.of_nat (mul_native (suc m) (suc n))
+
+pub abs_to : (a : ℤ) → IB.Int-nat_abs (int a) ≡ magnitude a
+abs_to (pos n) = refl
+abs_to (negsuc n) = refl
+
+pub div_to : (a : ℤ) (n : ℕ) → DB.Int-tdiv (int a) (I.of_nat n) ≡ int (a /ℤ pos n)
+div_to (pos m) n = refl
+div_to (negsuc m) n = neg_to (pos (suc m / n))
+
+-- ---- The sign
+
+abbrev pub below_zero : ℤ → Bool
+below_zero (pos _) = false
+below_zero (negsuc _) = true
+
+pub sign_to : (a : ℤ) → plain.is_negative (int a) ≡ below_zero a
+sign_to (pos n) = refl
+sign_to (negsuc n) = refl
+
+pub sign_is : (a : ℤ) → ltb_ℤ a (pos 0) ≡ below_zero a
+sign_is (pos n) = grind
+sign_is (negsuc n) = grind
+
+difference_sign : (m n : ℕ) → below_zero (difference m n) ≡ cond (leb n m) false true
+difference_sign m n = go (leb n m)
+  where
+    go : (b : Bool) → below_zero (cond b (pos (m - n)) (negsuc (n - suc m))) ≡ cond b false true
+    go true = refl
+    go false = refl
+
+up : (m : ℕ) → negsuc (suc m) +ℤ pos 1 ≡ negsuc m
+up m =
+    ap (λ b. cond b (pos (1 - suc (suc m))) (negsuc (suc (suc m) - 2))) no ∙ ap negsuc less
+  where
+    no : leb (suc (suc m)) 1 ≡ false
+    no = grind
+
+    less : suc (suc m) - 2 ≡ m
+    less = omega
+
+-- a < b, as HAomega's test has it: b - (a + 1) isn't below zero.
+pub less_sign : (a b : ℤ) → below_zero (b -ℤ (a +ℤ pos 1)) ≡ cond (ltb_ℤ a b) false true
+less_sign (pos m) (pos n) =
+    ap (λ k. below_zero (pos n +ℤ negative k)) one ∙ difference_sign n (suc m) ∙ ap (λ b. cond b false true) same
+  where
+    one : m + 1 ≡ suc m
+    one = omega
+
+    same : leb (suc m) n ≡ ltb_ℤ (pos m) (pos n)
+    same = grind
+less_sign (pos m) (negsuc n) =
+    ap (λ k. below_zero (negsuc n +ℤ negative k)) one ∙ ap (λ b. cond b false true) (sym no)
+  where
+    one : m + 1 ≡ suc m
+    one = omega
+
+    no : ltb_ℤ (pos m) (negsuc n) ≡ false
+    no = grind
+less_sign (negsuc zero) (pos n) = ap (λ b. cond b false true) (sym yes')
+  where
+    yes' : ltb_ℤ (negsuc zero) (pos n) ≡ true
+    yes' = grind
+less_sign (negsuc (suc m)) (pos n) =
+    ap (λ z. below_zero (pos n -ℤ z)) (up m) ∙ ap (λ b. cond b false true) (sym yes')
+  where
+    yes' : ltb_ℤ (negsuc (suc m)) (pos n) ≡ true
+    yes' = grind
+less_sign (negsuc zero) (negsuc n) =
+    difference_sign 0 (suc n) ∙ ap (λ b. cond b false true) same
+  where
+    same : leb (suc n) 0 ≡ ltb_ℤ (negsuc zero) (negsuc n)
+    same = grind
+less_sign (negsuc (suc m)) (negsuc n) =
+    ap (λ z. below_zero (negsuc n -ℤ z)) (up m) ∙ difference_sign (suc m) (suc n) ∙ ap (λ b. cond b false true) same
+  where
+    same : leb (suc n) (suc m) ≡ ltb_ℤ (negsuc (suc m)) (negsuc n)
+    same = grind

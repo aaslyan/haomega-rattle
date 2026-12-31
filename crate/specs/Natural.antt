@@ -1,6 +1,7 @@
 -- System T's natural numbers. The `checked_` versions give `None` where the result doesn't fit in `u64`.
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use None, Option, Some, cond, ltb, ℕ, ◌+◌, ◌-◌, ◌^◌
+from Rattle.engines.specs.Rational use bind
 
 abbrev pub add : ℕ → ℕ → ℕ
 add a b = a + b
@@ -19,3 +20,14 @@ checked_succ n = fitting (suc n)
 
 abbrev pub checked_add : ℕ → ℕ → Option ℕ
 checked_add a b = fitting (a + b)
+
+-- Pascal's recursion: the number of sets of `k` among `n`.
+abbrev pub binomial : ℕ → ℕ → ℕ
+binomial n zero = 1
+binomial zero (suc k) = 0
+binomial (suc n) (suc k) = binomial n k + binomial n (suc k)
+
+-- `None` if one of the numbers for 0, …, k doesn't fit, since the code computes each from the one before.
+abbrev pub checked_binomial : ℕ → ℕ → Option ℕ
+checked_binomial n zero = Some 1
+checked_binomial n (suc k) = bind (checked_binomial n k) (λ _. fitting (binomial n (suc k)))

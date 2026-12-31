@@ -1,0 +1,79 @@
+-- The recurrence along a row of Pascal's triangle.
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, None, Some, false, inl, inr, leb, refl, true, ◌<◌, ◌^◌, ◌≡◌, ◌⊎◌
+from Rattle.engines.crate.proofs.Rounds use Gives, gives_bind, gives_some
+from Rattle.engines.specs.Natural use binomial, checked_binomial, fitting
+from Rattle.engines.specs.Rational use bind
+from native.Nat use mul-div_cancel
+from std.Path use ap, sym, ◌∙◌
+
+-- (k + 1) C(n, k + 1) + k C(n, k) = n C(n, k)
+absorbs : (n k : ℕ) → suc k * binomial n (suc k) + k * binomial n k ≡ n * binomial n k
+absorbs zero zero = refl
+absorbs zero (suc k) = omega
+absorbs (suc n) zero = let it = absorbs n zero in omega it
+absorbs (suc n) (suc k) =
+    let a = binomial n k in
+    let b = binomial n (suc k) in
+    let c = binomial n (suc (suc k)) in
+    let one : suc k * b + k * a ≡ n * a = absorbs n k in
+    let two : suc (suc k) * c + suc k * b ≡ n * b = absorbs n (suc k) in
+    omega (one, two)
+
+beyond : (n k : ℕ) → n < k → binomial n k ≡ 0
+beyond n zero h = absurd (omega h)
+beyond zero (suc k) _ = refl
+beyond (suc n) (suc k) h = let p = beyond n k omega in let q = beyond n (suc k) omega in omega (p, q)
+
+row : (n k : ℕ) → binomial n k * (n - k) ≡ binomial n (suc k) * suc k
+row n k = go (leb k n) refl
+  where
+    go : (below : Bool) → leb k n ≡ below → binomial n k * (n - k) ≡ binomial n (suc k) * suc k
+    go true is =
+        let le : k ≤ n = grind_qf only (is) in
+        let gap : (n - k) + k ≡ n = omega le in
+        let spread : binomial n k * ((n - k) + k) ≡ binomial n k * n = ap (λ (z : ℕ). binomial n k * z) gap in
+        omega (absorbs n k, spread)
+    go false is =
+        let lt : n < k = grind_qf only (is) in
+        let p = beyond n k lt in
+        let q = beyond n (suc k) omega in
+        let one : binomial n k * (n - k) ≡ 0 * (n - k) = ap (λ (z : ℕ). z * (n - k)) p in
+        let two : binomial n (suc k) * suc k ≡ 0 * suc k = ap (λ (z : ℕ). z * suc k) q in
+        omega (one, two)
+
+-- What the code computes from the number before.
+pub next_is : (n k : ℕ) → binomial n k * (n - k) / suc k ≡ binomial n (suc k)
+next_is n k = ap (λ (z : ℕ). z / suc k) (row n k) ∙ mul-div_cancel (binomial n (suc k)) omega
+
+pub binomial_gives : (n k : ℕ) → Gives (checked_binomial n k) (binomial n k)
+binomial_gives n zero = gives_some 1
+binomial_gives n (suc k) =
+    gives_bind {next = λ _. fitting (binomial n (suc k))} (binomial_gives n k)
+      (λ x found. grind_qf only (found))
+
+-- After a number that doesn't fit, there is no answer.
+binomial_stuck : (n i k : ℕ) → checked_binomial n i ≡ None → i ≤ k → checked_binomial n k ≡ None
+binomial_stuck n i zero failed below = grind_qf only (failed, below)
+binomial_stuck n i (suc k) failed below =
+    let cases : (i ≡ suc k) ⊎ (i ≤ k) = omega in
+    elim cases [
+      | inl same ↦ ap (checked_binomial n) (sym same) ∙ failed
+      | inr less ↦ ap (λ it. bind it (λ _. fitting (binomial n (suc k)))) (binomial_stuck n i k failed less)
+    ]
+
+pub binomial_round : (n i c : ℕ) → checked_binomial n i ≡ Some c → c * (n - i) / suc i < 2 ^ 64
+    → checked_binomial n (suc i) ≡ Some (c * (n - i) / suc i)
+binomial_round n i c so_far fits =
+    let is : c ≡ binomial n i = binomial_gives n i c so_far in
+    let next : c * (n - i) / suc i ≡ binomial n (suc i) = ap (λ (z : ℕ). z * (n - i) / suc i) is ∙ next_is n i in
+    ap (λ it. bind it (λ _. fitting (binomial n (suc i)))) so_far ∙ grind_qf only (next, fits)
+
+pub binomial_stops : (n i c k : ℕ) → checked_binomial n i ≡ Some c → 2 ^ 64 ≤ c * (n - i) / suc i → i < k
+    → checked_binomial n k ≡ None
+binomial_stops n i c k so_far large below =
+    let is : c ≡ binomial n i = binomial_gives n i c so_far in
+    let next : c * (n - i) / suc i ≡ binomial n (suc i) = ap (λ (z : ℕ). z * (n - i) / suc i) is ∙ next_is n i in
+    let failed : checked_binomial n (suc i) ≡ None =
+      ap (λ it. bind it (λ _. fitting (binomial n (suc i)))) so_far ∙ grind_qf only (next, large) in
+    binomial_stuck n (suc i) k failed omega

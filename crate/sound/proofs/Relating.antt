@@ -1,0 +1,119 @@
+-- The System T of specs/SystemT.antt inside HAomega's, and a relation between their values. A term and its copy have
+-- related values, so at a type of data they have the same value.
+from RattleGenerated.Prelude use ThisTarget
+mod Relating ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
+from RattleGenerated.Prelude use List, [], refl, ◌∷◌, ◌≡◌
+from Rattle.engines.types use rational-Q as Q, dyadic-D as D
+from Rattle.engines.specs.SystemT use
+    Env, Tm, Ty, Var, addT, appT, arrow, dhalfT, dnatT, dtoqT, dyad, eval, fstT, here, interp, lamT, look, nat, nat_rec,
+    pairT, predT, prod, qaddT, qdivT, qltT, qmulT, qnatT, qsubT, rat, recNatT, sndT, starT, succT, there, unit, varT, zeroT
+from Rattle.engines_sound.specs use dyadic, number
+from Rattle.engines_sound.crate.proofs.Integers use add_native
+from Rattle.engines_sound.crate.proofs.Numbers use add_is, div_is, half_is, less_is, mul_is, sub_is, to_q_is
+from std.Path use ap, ap₂, sym, transport, ◌∙◌
+use ml.HAomega.Syntax as H
+use ml.HAomega.Rationals as HQ
+use ml.HAomega.Dyadics as HD
+use ml.Init.Prelude as L
+use ml.Base.Data as B
+use ml.Base.Nat as N
+use ml.Base.NatLaws as NL
+use ml.Engines as E
+
+-- ---- The copy
+
+abbrev pub ty : Ty → H.HAomega-Ty
+ty unit = H.Ty-unit-con
+ty nat = H.Ty-nat-con
+ty rat = H.Ty-rat-con
+ty dyad = H.Ty-dyad-con
+ty (arrow a b) = H.Ty-arrow-con (ty a) (ty b)
+ty (prod a b) = H.Ty-prod-con (ty a) (ty b)
+
+abbrev pub ctx : List Ty → L.List {0} H.HAomega-Ty
+ctx [] = L.List-nil-con
+ctx (a ∷ Γ) = L.List-cons-con (ty a) (ctx Γ)
+
+abbrev pub var : {Γ : List Ty} {a : Ty} → Var Γ a → H.HAomega-Var (ctx Γ) (ty a)
+var (here {Γ} {a}) = H.Var-here {Γ = ctx Γ} {τ = ty a}
+var (there {Γ} {a} {b} v) = H.Var-there {Γ = ctx Γ} {τ = ty a} {σ = ty b} (var v)
+
+abbrev pub tm : {Γ : List Ty} {a : Ty} → Tm Γ a → H.HAomega-Tm (ctx Γ) (ty a)
+tm (varT {Γ} {a} v) = H.Tm-var {Γ = ctx Γ} {τ = ty a} (var v)
+tm (lamT {Γ} {b} a t) = H.Tm-lam {Γ = ctx Γ} {a = ty a} {b = ty b} (tm t)
+tm (appT {Γ} {a} {b} f t) = H.Tm-app {Γ = ctx Γ} {a = ty a} {b = ty b} (tm f) (tm t)
+tm (starT {Γ}) = H.Tm-star {Γ = ctx Γ}
+tm (pairT {Γ} {a} {b} s t) = H.Tm-pair {Γ = ctx Γ} {a = ty a} {b = ty b} (tm s) (tm t)
+tm (fstT {Γ} {a} {b} t) = H.Tm-fst {Γ = ctx Γ} {a = ty a} {b = ty b} (tm t)
+tm (sndT {Γ} {a} {b} t) = H.Tm-snd {Γ = ctx Γ} {a = ty a} {b = ty b} (tm t)
+tm (zeroT {Γ}) = H.Tm-zero {Γ = ctx Γ}
+tm (succT {Γ} t) = H.Tm-succ {Γ = ctx Γ} (tm t)
+tm (addT {Γ} s t) = H.Tm-add {Γ = ctx Γ} (tm s) (tm t)
+tm (recNatT {Γ} {a} z s n) = H.Tm-rec_nat {Γ = ctx Γ} {τ = ty a} (tm z) (tm s) (tm n)
+tm (predT {Γ} t) = H.Tm-pred {Γ = ctx Γ} (tm t)
+tm (qnatT {Γ} t) = H.Tm-qnat {Γ = ctx Γ} (tm t)
+tm (qaddT {Γ} s t) = H.Tm-qadd {Γ = ctx Γ} (tm s) (tm t)
+tm (qsubT {Γ} s t) = H.Tm-qsub {Γ = ctx Γ} (tm s) (tm t)
+tm (qmulT {Γ} s t) = H.Tm-qmul {Γ = ctx Γ} (tm s) (tm t)
+tm (qdivT {Γ} s t) = H.Tm-qdiv {Γ = ctx Γ} (tm s) (tm t)
+tm (qltT {Γ} s t) = H.Tm-qlt {Γ = ctx Γ} (tm s) (tm t)
+tm (dnatT {Γ} t) = H.Tm-dnat {Γ = ctx Γ} (tm t)
+tm (dhalfT {Γ} t) = H.Tm-dhalf {Γ = ctx Γ} (tm t)
+tm (dtoqT {Γ} t) = H.Tm-dtoq {Γ = ctx Γ} (tm t)
+
+-- ---- The relation
+
+abbrev pub Same : (a : Ty) → interp a → H.Ty-Interp (ty a) → Type 0
+Same unit x y = Unit {0}
+Same nat x y = y ≡ x
+Same rat x y = y ≡ number x
+Same dyad x y = y ≡ dyadic x
+Same (arrow a b) f g = (x : interp a) (y : H.Ty-Interp (ty a)) → Same a x y → Same b (f x) (g y)
+Same (prod a b) x y = Same a x.0 y.0 × Same b x.1 y.1
+
+abbrev pub SameEnv : (Γ : List Ty) → Env Γ → H.HAomega-Env (ctx Γ) → Type 0
+SameEnv Γ e e' = (a : Ty) (v : Var Γ a) → Same a (look v e) (e' (ty a) (var v))
+
+extend : {Γ : List Ty} {a : Ty} {e : Env Γ} {e' : H.HAomega-Env (ctx Γ)} (x : interp a) (y : H.Ty-Interp (ty a))
+    → Same a x y → SameEnv Γ e e' → SameEnv (a ∷ Γ) (x, e) (H.Env-cons {Γ = ctx Γ} {σ = ty a} y e')
+extend {Γ} {a} {e} {e'} x y same rest _ here =
+    transport (ap (Same a x) (sym (E.env_here {Γ = ctx Γ} {σ = ty a} y e'))) same
+extend {Γ} {a} {e} {e'} x y same rest b (there v) =
+    transport (ap (Same b (look v e)) (sym (E.env_there {Γ = ctx Γ} {σ = ty a} {τ = ty b} y e' (var v)))) (rest b v)
+
+loops : {a : Ty} {z : interp a} {z' : H.Ty-Interp (ty a)} {s : ℕ → interp a → interp a}
+      {s' : ℕ → H.Ty-Interp (ty a) → H.Ty-Interp (ty a)}
+    → Same a z z' → ((k k' : ℕ) → k' ≡ k → (x : interp a) (y : H.Ty-Interp (ty a)) → Same a x y → Same a (s k x) (s' k' y))
+    → (n : ℕ) → Same a (nat_rec z s n) (B.Nat-rec {0} {motive = λ _. H.Ty-Interp (ty a)} z' s' n)
+loops start step zero = start
+loops start step (suc n) = step n n refl _ _ (loops start step n)
+
+pub same_value : {Γ : List Ty} {a : Ty} (t : Tm Γ a) {e : Env Γ} {e' : H.HAomega-Env (ctx Γ)} → SameEnv Γ e e'
+    → Same a (eval t e) (H.Tm-eval {Γ = ctx Γ} {τ = ty a} (tm t) e')
+same_value (varT {Γ} {a} v) env = env a v
+same_value (lamT a t) {e} {e'} env = λ x y same. same_value t (extend {e = e} {e' = e'} x y same env)
+same_value (appT f t) env = same_value f env _ _ (same_value t env)
+same_value starT env = tt
+same_value (pairT s t) env = (same_value s env, same_value t env)
+same_value (fstT t) env = (same_value t env).0
+same_value (sndT t) env = (same_value t env).1
+same_value zeroT env = refl
+same_value (succT t) env = ap (λ n. suc n) (same_value t env)
+same_value (addT s t) {e} env = ap₂ N.Nat-add (same_value s env) (same_value t env) ∙ add_native (eval s e) (eval t e)
+same_value (recNatT {Γ} {a} z s n) {e} {e'} env =
+    transport (ap (λ m. Same a (eval (recNatT z s n) e) (B.Nat-rec {0} {motive = λ _. H.Ty-Interp (ty a)}
+      (H.Tm-eval {Γ = ctx Γ} {τ = ty a} (tm z) e')
+      (H.Tm-eval {Γ = ctx Γ} {τ = ty (arrow nat (arrow a a))} (tm s) e') m)) (sym (same_value n env)))
+      (loops (same_value z env) (same_value s env) (eval n e))
+same_value (predT t) {e} env = ap N.Nat-pred (same_value t env) ∙ NL.Nat-sub_native (eval t e) 1
+same_value (qnatT t) env = ap HQ.Q-of_nat (same_value t env)
+same_value (qaddT s t) {e} env = ap₂ HQ.Q-add (same_value s env) (same_value t env) ∙ add_is (eval s e) (eval t e)
+same_value (qsubT s t) {e} env = ap₂ HQ.Q-sub (same_value s env) (same_value t env) ∙ sub_is (eval s e) (eval t e)
+same_value (qmulT s t) {e} env = ap₂ HQ.Q-mul (same_value s env) (same_value t env) ∙ mul_is (eval s e) (eval t e)
+same_value (qdivT s t) {e} env = ap₂ HQ.Q-div (same_value s env) (same_value t env) ∙ div_is (eval s e) (eval t e)
+same_value (qltT s t) {e} env = ap₂ HQ.Q-lt_n (same_value s env) (same_value t env) ∙ less_is (eval s e) (eval t e)
+same_value (dnatT t) env = ap HD.D-of_nat (same_value t env)
+same_value (dhalfT t) {e} env = ap HD.D-half (same_value t env) ∙ half_is (eval t e)
+same_value (dtoqT t) {e} env = ap HD.D-to_q (same_value t env) ∙ to_q_is (eval t e)

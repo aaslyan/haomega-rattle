@@ -1,7 +1,7 @@
 # SPEC: HAomega to Rattle and AnTT
 
-Status: M1, 2026-12-30. Sections 4 and 6 describe what is built; the rest is M0's survey, and the engines of M2 don't exist yet. "Measured" means it was run on `server` (x86-64 Linux) during
-M0; "read" means it was taken from the sources and not run.
+Status: M2, 2026-12-30. Sections 4 and 5 describe what is built; the rest is M0's survey. "Measured" means it was run on
+`server` (x86-64 Linux); "read" means it was taken from the sources and not run.
 
 ## 1. Findings that change the brief
 
@@ -59,7 +59,7 @@ The emitter is Lean code in this repo (`lean/EmitRattle.lean`) that imports HAom
    - Data: a `while` loop over `k`, with one mutable variable per component.
    - A step that ignores its accumulator (outer `recNat` of Bernstein): run only the last step.
    - A tag known to be 0 or 1 (from `orE`): `if`/`else`.
-   - A function type (`tmBinom`): a Pascal row in a `Vec`, with a lemma that it equals the term. Any other case is refused.
+   - A function type (`tmBinom`): a call of `natural::binomial`, with a proof that it equals the term. Any other case is refused.
 
 ### Contract
 
@@ -73,7 +73,7 @@ The emitter is Lean code in this repo (`lean/EmitRattle.lean`) that imports HAom
 
 This replaces M0's plan of `hit` and `miss` clauses and of a Lean proof that normalizing keeps `Tm.eval`. AnTT now proves,
 for each engine, that the simplified program has the term's value. For Riemann and one symplectic step it does so by
-computing both sides. `sqrtApprox` and the orbit need a short induction, written by hand.
+computing both sides. `sqrtApprox`, the orbit and Weierstrass need an induction, written by hand.
 
 ### Number representation
 
@@ -114,14 +114,14 @@ and remove one linter option.
 
 So "no axioms" is not reachable by this route: `lem` comes from how the translator encodes `Prop`.
 
-Still to do for the full tree:
+### The full tree (M2)
 
-- Port it from Lean 4.26 to 4.35. `QAnalysis.lean` already fails to compile under 4.36.
-- `soundness` needs `QArith`, which imports all of Mathlib. Upstream's `client` target can reuse its translated Mathlib;
-  this wasn't tried.
-- Prove that the translated `Q` and `Tm.eval` agree with `specs`. This bridge is written by hand.
-
-Rattle crates stay free of axioms. The bridge is a separate library, which allows `lem`, and `eps` if Mathlib brings it.
+- **Port.** `lean/haomega` is a copy, first committed unchanged, then edited for Lean 4.35. `scripts/port.sh` compiles it.
+- **Translation.** `scripts/translate_full.sh` translates `HAomega.soundness`, the engines' terms (`lean/Printed.lean`), their
+  theorems (`lean/Engines.lean`) and plain forms of the arithmetic (`lean/Plain.lean`), with the parts of Mathlib that they use.
+  Each declaration stays within AnTT's default limit of steps, because the Rattle build has no higher one.
+- **`crate/sound`** is a Rattle library whose logic includes that translation. It proves that the two arithmetics and the two
+  evaluators agree, and carries HAomega's theorems over to the code.
 
 ## 6. Trust
 

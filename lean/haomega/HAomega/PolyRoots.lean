@@ -141,6 +141,7 @@ theorem monic_quadratic_cauchy_exclusion (c0 c1 : QC) (r : Q)
      (evalPoly [c0, c1, QC.one] ⟨r, Q.zero⟩).im.val ≠ 0) := by
   have h_rad : cauchyRadius [c0, c1, QC.one] 1 = 1 + (QC.norm1 c0 + QC.norm1 c1) := by
     dsimp [cauchyRadius, lowerCoeffNormSum, List.dropLast]
+    simp only [List.map, List.foldl]
     ring
   rw [h_rad] at hr
   have hc0_nn : 0 ≤ QC.norm1 c0 := by dsimp [QC.norm1]; positivity

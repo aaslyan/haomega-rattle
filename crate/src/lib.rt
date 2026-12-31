@@ -12,6 +12,16 @@ pub mod riemann_sqr;
 pub mod symplectic_step;
 pub mod symplectic_orbit;
 pub mod sqrt_index;
+pub mod uni_cont;
+pub mod banach_fixed_point;
+pub mod weierstrass_approx;
+pub mod km_iter;
+pub mod exp_taylor;
+pub mod picard_iter;
+pub mod newton_iter;
+pub mod ck_advection;
+pub mod harmonic_trajectory;
+pub mod heat_diffusion;
 // The pilots with their theorems.
 pub mod kepler;
 pub mod roots;

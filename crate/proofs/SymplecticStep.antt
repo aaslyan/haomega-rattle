@@ -6,7 +6,7 @@ from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use Option, Some, cond, eqb, refl, ℕ, ◌≡◌
 from Rattle.engines.crate.needs use symplectic_step-run-returns-clause-exact-goal
 from Rattle.engines.crate.proofs.Giving use
-    add_gives, add_nat_gives, half_gives, less_gives, mul_gives, sub_gives, succ_gives, to_q_gives
+    add_gives, add_nat_gives, binomial_gives, div_gives, half_gives, less_gives, mul_gives, sub_gives, succ_gives, to_q_gives
 from Rattle.engines.crate.proofs.Rounds use Gives, gives_bind, gives_iterate, gives_some
 from Rattle.engines.specs.SymplecticStep use checked, exact, normal
 from Rattle.engines.specs.Rational use bind

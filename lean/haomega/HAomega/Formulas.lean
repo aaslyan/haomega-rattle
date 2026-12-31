@@ -209,7 +209,8 @@ theorem interp_eqAt : ∀ (τ : Ty) {Γ : List Ty} (s t : Tm Γ τ) (e : Env Γ)
         funext x
         have hx := (ihb (.app s.wk (.var .here)) (.app t.wk (.var .here))
           (Env.cons x e)).mp (h x)
-        simpa [Tm.eval, Tm.wk, Tm.eval_wk] using hx
+        simp only [Tm.eval, Tm.wk, Tm.eval_wk] at hx
+        exact hx
       · intro h x
         refine (ihb (.app s.wk (.var .here)) (.app t.wk (.var .here))
           (Env.cons x e)).mpr ?_

@@ -11,7 +11,7 @@ there are no differences in the tests.
 Not checked in M0: axioms of the engines that depend on `QAnalysis` (Newton, symplectic, Riemann, Taylor and others),
 a full `bazel build` or kernel recheck of our own Rattle code, and any timing.
 
-## M1: three-engine pilot (this review)
+## M1: three-engine pilot (done)
 
 Built: checked rationals and dyadics, the emitter, the engines `riemann_sqr`, `symplectic_step`, `symplectic_orbit` and
 `sqrt_index`, the theorems of `src/kepler.rt` and `src/roots.rt`, and the reproducible translation of the small core.
@@ -20,17 +20,16 @@ Built: checked rationals and dyadics, the emitter, the engines `riemann_sqr`, `s
 Changed from the plan: contracts are equalities with the term's value, and AnTT checks the emitter's simplification, so no
 Lean proof of it is needed (SPEC, section 4). `div` is proved for the rationals, but the emitter doesn't print it yet.
 
-## M2: remaining engines and core proofs
+## M2: remaining engines and full soundness (this review)
 
-- **Engines:** `uniCont`, `banachFixedPoint`, `kmExtracted`, `expTaylor`, `picardIter`, `ckAdvection`,
-  `harmonicTrajectory`, `heatDiffusion`, `newtonIter`, then `weierstrassApprox`, which needs the Pascal row.
-- **Proofs, in this order:** the small core (its five theorems already pass), then a 4.35 port of `Syntax`, `Extraction` and
-  the engine derivations, then full `soundness` through translated Mathlib.
-- **Emitter:** `qdiv`, dyadic arithmetic, and recursion at function types (Bernstein).
-- **Bridge:** `specs.engine` equals the translated `Tm.eval` of the extracted term.
+Built: division, binomials and ten more engines; the port of HAomega to Lean 4.35; its soundness theorem, with rationals, in
+AnTT; and `crate/sound`, whose contracts are about HAomega's own evaluator and theorems. `docs/TRUST.md` says what each engine's
+theorem means, and for nine of them that is only "computes this term".
 
-Main risk: the port and the Mathlib step. If they stall, the fallback is soundness for the small core, and the bridge
-for evaluation only. `docs/TRUST.md` would then say so.
+Changed from the plan: the bridge covers evaluation for every term, not only the engines', and also carries over the theorems
+about `uniCont`, `banachFixedPoint` and `sqrtIndex`.
+
+Not done: a theorem that says something about Weierstrass between 0 and 1, or about the engines that have none.
 
 ## M3: benchmark
 

@@ -368,19 +368,19 @@ theorem sum_range_eq_sum_Icc {β : Type} [AddCommMonoid β] (N : Nat) (g : Int �
   change (∑ i ∈ Finset.range (2 * N + 1), g ((i : Int) - N)) = _
   refine Finset.sum_bij (fun (i : Nat) _ ↦ (i : Int) - N) ?_ ?_ ?_ ?_
   · intro i hi
-    dsimp
+    try dsimp
     rw [Finset.mem_range] at hi
     rw [Finset.mem_Icc]
     omega
   · intro i₁ _ i₂ _ h
-    dsimp at h
+    try dsimp at h
     omega
   · intro k hk
     rw [Finset.mem_Icc] at hk
     refine ⟨(k + N).toNat, ?_, ?_⟩
     · rw [Finset.mem_range]
       omega
-    · dsimp
+    · try dsimp
       omega
   · intro _ _
     rfl
@@ -469,19 +469,19 @@ theorem IsReal.moment_im_eq_zero {p : TrigPoly} (hp : IsReal p) (n : Nat) :
       ∑ k ∈ Finset.Icc (-(p.deg : Int)) (p.deg : Int), f (-k) := by
     refine Finset.sum_bij (fun k _ ↦ -k) ?_ ?_ ?_ ?_
     · intro k hk
-      dsimp
+      try dsimp
       rw [Finset.mem_Icc] at hk ⊢
       omega
     · intro k₁ _ k₂ _ h
-      dsimp at h
+      try dsimp at h
       omega
     · intro k hk
       rw [Finset.mem_Icc] at hk
-      refine ⟨-k, ?_, by dsimp; omega⟩
+      refine ⟨-k, ?_, by omega⟩
       rw [Finset.mem_Icc]
       omega
     · intro k _
-      dsimp
+      try dsimp
       rw [neg_neg]
   have hsum : ∑ k ∈ Finset.Icc (-(p.deg : Int)) (p.deg : Int), f (-k) =
       -(∑ k ∈ Finset.Icc (-(p.deg : Int)) (p.deg : Int), f k) := by

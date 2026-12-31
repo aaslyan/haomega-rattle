@@ -1,0 +1,114 @@
+//! The engines, with contracts about HAomega itself: about the terms and theorems of its Lean sources, translated into AnTT.
+//!
+//! `haomega` says that an answer is the value that HAomega's evaluator `Tm.eval` gives the engine's term. The three other
+//! clauses are what HAomega's soundness theorem says about the answer, as inequalities between rational numbers. The code is
+//! that of the crate `engines`, whose own contracts need none of this and no axioms.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use engines::rational::Q;
+
+/// HAomega's Riemann sum of `x²`.
+pub fn riemann_sqr(h: Q, n: u64) -> Option<Q>
+    ensures haomega { (v : _) → result ≡ Some v → specs.number v ≡ specs.riemann_sqr h n }
+{
+    engines::riemann_sqr::run(h, n)
+}
+
+/// One symplectic Euler step.
+pub fn symplectic_step(r: (Q, Q), v: (Q, Q), dt: Q, kappa: Q) -> Option<((Q, Q), (Q, Q))>
+    ensures haomega { (w : _) → result ≡ Some w → specs.state w ≡ specs.symplectic_step r v dt kappa }
+{
+    engines::symplectic_step::run(r, v, dt, kappa)
+}
+
+/// `n` symplectic Euler steps.
+pub fn symplectic_orbit(r: (Q, Q), v: (Q, Q), dt: Q, kappa: Q, n: u64) -> Option<((Q, Q), (Q, Q))>
+    ensures haomega { (w : _) → result ≡ Some w → specs.state w ≡ specs.symplectic_orbit r v dt kappa n }
+{
+    engines::symplectic_orbit::run(r, v, dt, kappa, n)
+}
+
+/// The search for a square root.
+pub fn sqrt_index(q: Q, n: u64, bound: u64) -> Option<u64>
+    ensures haomega { (v : _) → result ≡ Some v → v ≡ specs.sqrt_index q n bound }
+    // `(v / 2^n)² ≤ q < ((v + 1) / 2^n)²`, for a `q` from 0 up to the square of `bound / 2^n`
+    ensures root { (v : _) → result ≡ Some v → specs.IsRoot q n bound v }
+{
+    engines::sqrt_index::run(q, n, bound)
+}
+
+/// The modulus of uniform continuity.
+pub fn uni_cont(j: u64, n: u64) -> Option<u64>
+    ensures haomega { (v : _) → result ≡ Some v → v ≡ specs.uni_cont j n }
+    // a modulus of uniform continuity, for every function with the Lipschitz constant `2^j`
+    ensures modulus { (v : _) → result ≡ Some v → specs.IsModulus j n v }
+{
+    engines::uni_cont::run(j, n)
+}
+
+/// The iteration of `1 + x / 2`.
+pub fn banach_fixed_point(x0: Q, k0: u64, n: u64) -> Option<(u64, Q)>
+    ensures haomega { (v : _) → result ≡ Some v → specs.counted v ≡ specs.banach_fixed_point x0 k0 n }
+    // if the first step is shorter than `2^-k0`, the answer is an iterate and no later step is as long as `2^-n`
+    ensures settles { (v : _) → result ≡ Some v → specs.Settles x0 k0 n v }
+{
+    engines::banach_fixed_point::run(x0, k0, n)
+}
+
+/// A Bernstein polynomial of `x²`.
+pub fn weierstrass_approx(k0: u64, n: u64, x: Q) -> Option<(u64, Q)>
+    ensures haomega { (v : _) → result ≡ Some v → specs.counted v ≡ specs.weierstrass_approx k0 n x }
+{
+    engines::weierstrass_approx::run(k0, n, x)
+}
+
+/// The averaged iteration of `1 - x`.
+pub fn km_iter(x0: Q, n: u64) -> Option<Q>
+    ensures haomega { (v : _) → result ≡ Some v → specs.number v ≡ specs.km_iter x0 n }
+{
+    engines::km_iter::run(x0, n)
+}
+
+/// A Taylor polynomial of the exponential function.
+pub fn exp_taylor(n: u64, x: Q) -> Option<Q>
+    ensures haomega { (v : _) → result ≡ Some v → specs.number v ≡ specs.exp_taylor n x }
+{
+    engines::exp_taylor::run(n, x)
+}
+
+/// The iteration of `1 + y / 2`.
+pub fn picard_iter(y0: Q, n: u64) -> Option<Q>
+    ensures haomega { (v : _) → result ≡ Some v → specs.number v ≡ specs.picard_iter y0 n }
+{
+    engines::picard_iter::run(y0, n)
+}
+
+/// Newton's iteration for `x² = y`.
+pub fn newton_iter(y: Q, x0: Q, n: u64) -> Option<Q>
+    ensures haomega { (v : _) → result ≡ Some v → specs.number v ≡ specs.newton_iter y x0 n }
+{
+    engines::newton_iter::run(y, x0, n)
+}
+
+/// The coefficients for the advection equation.
+pub fn ck_advection(j: u64, k: u64) -> Option<Q>
+    ensures haomega { (v : _) → result ≡ Some v → specs.number v ≡ specs.ck_advection j k }
+{
+    engines::ck_advection::run(j, k)
+}
+
+/// `n` steps of the harmonic oscillator.
+pub fn harmonic_trajectory(s: (Q, Q), dt: Q, n: u64) -> Option<(Q, Q)>
+    ensures haomega { (v : _) → result ≡ Some v → specs.point v ≡ specs.harmonic_trajectory s dt n }
+{
+    engines::harmonic_trajectory::run(s, dt, n)
+}
+
+/// One step of heat diffusion.
+pub fn heat_diffusion(left: Q, here: Q, right: Q, r: Q) -> Option<Q>
+    ensures haomega { (v : _) → result ≡ Some v → specs.number v ≡ specs.heat_diffusion left here right r }
+{
+    engines::heat_diffusion::run(left, here, right, r)
+}

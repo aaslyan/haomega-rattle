@@ -1303,8 +1303,8 @@ theorem intervalIntegral_weighted_diff_le_two_pi (f g w : ℝ → ℝ) (ε : ℝ
     |(∫ x in (0 : ℝ)..(2 * Real.pi), f x * w x) -
      (∫ x in (0 : ℝ)..(2 * Real.pi), g x * w x)| ≤ 2 * Real.pi * ε := by
   have hpi : (0 : ℝ) ≤ 2 * Real.pi := by positivity
-  rw [← intervalIntegral.integral_sub ((hf.mul hw).intervalIntegrable _ _)
-        ((hg.mul hw).intervalIntegrable _ _)]
+  rw [← intervalIntegral.integral_sub (f := fun x ↦ f x * w x) (g := fun x ↦ g x * w x)
+        ((hf.mul hw).intervalIntegrable _ _) ((hg.mul hw).intervalIntegrable _ _)]
   have hrew : (fun x : ℝ ↦ f x * w x - g x * w x) = fun x : ℝ ↦ (f x - g x) * w x := by
     ext x; ring
   rw [hrew, ← Real.norm_eq_abs]

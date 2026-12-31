@@ -85,7 +85,71 @@ def root(q, n, bound):
     return 0 if colour == 0 else found
 
 
+def small(n):
+    """A count of 64 bits."""
+    if n >= 2**64:
+        raise Leaves
+    return n
+
+
+ONE, HALF = (1, 0), (1, 1)
+
+
+def repeat(step, x, n):
+    for k in range(n):
+        x = step(k, x)
+    return x
+
+
+def weierstrass(k0, n, x):
+    degree = small(n + k0)
+    rest = sub(ONE, x)
+    small(degree + 1)
+
+    def term(k, total):
+        node = div((k, 0), (degree, 0))
+        for i in range(k + 1):
+            small(math.comb(degree, i))
+        powers = mul(repeat(lambda _, p: mul(x, p), ONE, k), repeat(lambda _, p: mul(rest, p), ONE, degree - k))
+        return add(total, mul(mul(node, node), mul((math.comb(degree, k), 0), powers)))
+
+    value = repeat(term, (0, 0), degree + 1)
+    return (degree, *(value if degree else (0, 0)))
+
+
+def taylor(n, x):
+    def term(k, s):
+        now = div(mul(s[1], x), (k + 1, 0))
+        return (add(s[0], now), now)
+
+    return repeat(term, (ONE, ONE), n)[0]
+
+
+def newton(y, x, n):
+    return repeat(lambda _, x: sub(x, div(sub(mul(x, x), y), add(x, x))), x, n)
+
+
+def contraction(x, n):
+    return repeat(lambda _, x: add(ONE, mul(HALF, x)), x, n)
+
+
+def harmonic(s, dt, n):
+    return repeat(lambda _, s: (add(s[0], mul(dt, s[1])), sub(s[1], mul(dt, s[0]))), s, n)
+
+
+def heat(left, here, right, r):
+    return add(here, mul(r, add(sub(right, mul((2, 0), here)), left)))
+
+
 def model(name, w):
+    if name == "uni_cont":
+        return (small(w[1] + w[0]),)
+    if name == "weierstrass":
+        return weierstrass(w[0], w[1], tuple(w[2:4]))
+    if name == "taylor":
+        return taylor(w[0], tuple(w[1:3]))
+    if name == "ck":
+        return div(ONE, (small(small(w[0] + w[1]) + 1), 0))
     q = [tuple(w[i : i + 2]) for i in range(0, len(w) - 1, 2)]
     if name == "riemann":
         return riemann(q[0], w[2])
@@ -96,6 +160,18 @@ def model(name, w):
         return sub(mul(q[0], q[3]), mul(q[1], q[2]))
     if name == "sqrt":
         return (root(q[0], w[2], w[3]),)
+    if name == "banach":
+        return (w[3], *contraction(q[0], w[3]))
+    if name == "km":
+        return repeat(lambda _, x: div(add(x, sub(ONE, x)), (2, 0)), q[0], w[2])
+    if name == "picard":
+        return contraction(q[0], w[2])
+    if name == "newton":
+        return newton(q[0], q[1], w[4])
+    if name == "harmonic":
+        return tuple(x for part in harmonic(q[0:2], q[2], w[6]) for x in part)
+    if name == "heat":
+        return heat(*q)
     if name == "less":
         return (less(q[0], q[1]),)
     return {"add": add, "sub": sub, "mul": mul, "div": div}[name](q[0], q[1])
@@ -153,6 +229,47 @@ def cases(rng):
             yield "sqrt", [2, 0, n, bound]
     for _ in range(1500):
         yield "sqrt", rat(rng.choice((4, 12, 64, 120))) + [rng.randint(0, 40), rng.randint(0, 60)]
+    big = [0, 1, 2, 7, 2**32, 2**63 - 1, 2**63, 2**64 - 2, 2**64 - 1]
+    for a in big:
+        for b in big:
+            yield "uni_cont", [a, b]
+            yield "ck", [a, b]
+    for _ in range(1000):
+        yield "uni_cont", [rng.getrandbits(rng.randint(0, 64)), rng.getrandbits(rng.randint(0, 64))]
+        yield "ck", [rng.getrandbits(rng.randint(0, 64)), rng.getrandbits(rng.randint(0, 64))]
+    for degree in range(8):
+        for k0 in range(degree + 1):
+            for x in ([0, 0], [1, 0], [1, 1], [1, 2], [-3, 1], [2, 6]):
+                yield "weierstrass", [k0, degree - k0] + x
+    for _ in range(300):
+        degree = rng.choice((1, 2, 3, 4, 5, 5, 9, 12))
+        k0 = rng.randint(0, degree)
+        yield "weierstrass", [k0, degree - k0] + rat(rng.choice((3, 8, 20, 60)))
+    for _ in range(1500):
+        make, bits = rng.choice((rat, power)), rng.choice((3, 12, 40, 100, 127))
+        yield "banach", make(bits) + [rng.randint(0, 9), rng.randint(0, 140)]
+        yield "picard", make(bits) + [rng.randint(0, 140)]
+        yield "km", make(bits) + [rng.randint(0, 40)]
+        yield "taylor", [rng.randint(0, 40)] + make(rng.choice((2, 4, 12, 40)))
+        small_bits = rng.choice((2, 4, 12, 40))
+        yield "newton", make(small_bits) + make(small_bits) + [rng.randint(0, 7)]
+        yield "harmonic", make(small_bits) + make(small_bits) + make(small_bits) + [rng.randint(0, 20)]
+        wide = rng.choice((4, 12, 24, 31, 64))
+        yield "heat", [x for _ in range(4) for x in make(wide)]
+
+
+def slow_in_lean(case):
+    """Lean's evaluator computes the values that a recursion ignores, so a binomial coefficient takes it time that is
+    exponential in the degree. Haskell doesn't compute them, and is the only one to compare with above degree 5."""
+    return case[0] == "weierstrass" and case[1][0] + case[1][1] > 5
+
+
+def ask_in_parts(command, lines, parts):
+    size = -(-len(lines) // parts)
+    texts = [lines[i : i + size] for i in range(0, len(lines), size)]
+    with ThreadPoolExecutor(parts) as pool:
+        answers = pool.map(lambda some: ask(command, "".join(some), len(some)), texts)
+        return [answer for some in answers for answer in some]
 
 
 def ask(command, text, count):
@@ -182,20 +299,30 @@ def main():
     def machine(case):
         return " ".join([case[0], *(str(x - 2**128 if x > TOP else x) for x in case[1])])
 
-    plain = "".join(line(c) + "\n" for c in todo)
-    jobs = [(lean, plain), (haskell, plain), (rattle, "".join(machine(c) + "\n" for c in todo))]
+    plain = [line(c) + "\n" for c in todo]
+    for_lean = [text for text, case in zip(plain, todo) if not slow_in_lean(case)]
+    random.Random(0).shuffle(order := list(range(len(for_lean))))  # so that each part gets its share of slow cases
     proved = {"step": "kepler_step", "orbit": "kepler_orbit", "sqrt": "root"}
     again = [(proved[name], w) for name, w in todo if name in proved]
     with ThreadPoolExecutor() as pool:
-        runs = [pool.submit(ask, command, text, len(todo)) for command, text in jobs]
+        runs = [
+            pool.submit(ask_in_parts, lean, [for_lean[i] for i in order], 8),
+            pool.submit(ask, haskell, "".join(plain), len(todo)),
+            pool.submit(ask, rattle, "".join(machine(c) + "\n" for c in todo), len(todo)),
+        ]
         wrapped = pool.submit(ask, rattle, "".join(machine(c) + "\n" for c in again), len(again))
-        from_lean, from_haskell, from_rattle = [run.result() for run in runs]
+        shuffled, from_haskell, from_rattle = [run.result() for run in runs]
+        in_order = [""] * len(order)
+        for i, text in zip(order, shuffled):
+            in_order[i] = text
+        rest = iter(in_order)
+        from_lean = [None if slow_in_lean(case) else next(rest) for case in todo]
         from_wrapped = iter(wrapped.result())
 
     same, none, wrong = Counter(), Counter(), []
     for case, a, b, c in zip(todo, from_lean, from_haskell, from_rattle):
         name, w = case
-        ok = a == b and c == expected(case) and c in (a, "None")
+        ok = a in (b, None) and c == expected(case) and c in (b, "None")
         if name in proved:
             ok = ok and next(from_wrapped) == c
         if ok and c != "None" and name in ("step", "orbit"):
@@ -203,14 +330,15 @@ def main():
         (none if c == "None" else same)[name] += 1
         if not ok:
             wrong.append((line(case), a, b, c, expected(case)))
-    print(f"{'engine':10}{'same as Lean and Haskell':>26}{'None, as expected':>20}")
+    print(f"{'engine':12}{'same as Lean and Haskell':>26}{'None, as expected':>20}")
     for name in dict.fromkeys(name for name, _ in todo):
-        print(f"{name:10}{same[name]:26}{none[name]:20}")
+        print(f"{name:12}{same[name]:26}{none[name]:20}")
         if not same[name] or not none[name]:
             sys.exit(f"{name}: the cases don't cover both outcomes")
     for case, a, b, c, d in wrong[:10]:
         print(f"WRONG {case}\n  lean {a}\n  haskell {b}\n  rattle {c}\n  expected {d}")
-    print(f"{len(todo)} cases, {len(wrong)} wrong")
+    skipped = from_lean.count(None)
+    print(f"{len(todo)} cases, {len(wrong)} wrong; {skipped} of them (weierstrass above degree 5) without Lean")
     return 1 if wrong else 0
 
 

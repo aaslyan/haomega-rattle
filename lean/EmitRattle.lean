@@ -1,4 +1,5 @@
 import HAomega.Realizability
+import HAomega.Weierstrass
 
 /-!
 # From System T terms to Rattle
@@ -27,7 +28,7 @@ abbrev Id := Nat
 inductive BTy | nat | rat | dyad
   deriving BEq, Hashable, Inhabited, Repr
 
-inductive Op | succ | add | pred | sub | qnat | qadd | qsub | qmul | qlt | dnat | dhalf | dtoq
+inductive Op | succ | add | pred | sub | qnat | qadd | qsub | qmul | qdiv | qlt | dnat | dhalf | dtoq | binomial
   deriving BEq, Hashable, Inhabited, Repr
 
 inductive Node
@@ -83,8 +84,8 @@ def freeOf (xs : List Id) : M Nat := do
 def lit (n : Nat) : M Id := intern (.lit n) .nat 0
 
 def Op.ty : Op → BTy
-  | .succ | .add | .pred | .sub | .qlt => .nat
-  | .qnat | .qadd | .qsub | .qmul | .dtoq => .rat
+  | .succ | .add | .pred | .sub | .qlt | .binomial => .nat
+  | .qnat | .qadd | .qsub | .qmul | .qdiv | .dtoq => .rat
   | .dnat | .dhalf => .dyad
 
 def mkOp (f : Op) (xs : List Id) : M Id := do
@@ -148,12 +149,93 @@ def varIndex : {Γ : List Ty} → {τ : Ty} → Var Γ τ → Nat
   | _, _, .here => 0
   | _, _, .there v => varIndex v + 1
 
+def printTy : Ty → Except String String
+  | .unit => return "unit"
+  | .nat => return "nat"
+  | .rat => return "rat"
+  | .dyad => return "dyad"
+  | .arrow a b => return s!"(arrow {← printTy a} {← printTy b})"
+  | .prod a b => return s!"(prod {← printTy a} {← printTy b})"
+  | _ => throw "the term's type has ordinals or hydras"
+
+/-- The term, in the syntax of `specs/SystemT.antt`. This is trusted. -/
+def printTm : {Γ : List Ty} → {τ : Ty} → Tm Γ τ → Except String String
+  | _, _, .var v => return s!"(varT {printVar v})"
+  | _, _, .lam (a := a) t => return s!"(lamT {← printTy a} {← printTm t})"
+  | _, _, .app f a => return s!"(appT {← printTm f} {← printTm a})"
+  | _, _, .star => return "starT"
+  | _, _, .pair a b => return s!"(pairT {← printTm a} {← printTm b})"
+  | _, _, .fst t => return s!"(fstT {← printTm t})"
+  | _, _, .snd t => return s!"(sndT {← printTm t})"
+  | _, _, .zero => return "zeroT"
+  | _, _, .succ t => return s!"(succT {← printTm t})"
+  | _, _, .pred t => return s!"(predT {← printTm t})"
+  | _, _, .add a b => return s!"(addT {← printTm a} {← printTm b})"
+  | _, _, .recNat z s n => return s!"(recNatT {← printTm z} {← printTm s} {← printTm n})"
+  | _, _, .qnat a => return s!"(qnatT {← printTm a})"
+  | _, _, .qadd a b => return s!"(qaddT {← printTm a} {← printTm b})"
+  | _, _, .qsub a b => return s!"(qsubT {← printTm a} {← printTm b})"
+  | _, _, .qmul a b => return s!"(qmulT {← printTm a} {← printTm b})"
+  | _, _, .qdiv a b => return s!"(qdivT {← printTm a} {← printTm b})"
+  | _, _, .qlt a b => return s!"(qltT {← printTm a} {← printTm b})"
+  | _, _, .dnat a => return s!"(dnatT {← printTm a})"
+  | _, _, .dhalf a => return s!"(dhalfT {← printTm a})"
+  | _, _, .dtoq a => return s!"(dtoqT {← printTm a})"
+  | _, _, _ => throw "the term uses an operation that EmitRattle doesn't support"
+where
+  printVar : {Γ : List Ty} → {τ : Ty} → Var Γ τ → String
+    | _, _, .here => "here"
+    | _, _, .there v => s!"(there {printVar v})"
+
+/-- A term in Lean's own notation, for `lean/Printed.lean`. -/
+def leanTm : {Γ : List Ty} → {τ : Ty} → Tm Γ τ → Except String String
+  | _, _, .var v => return s!"(.var {leanVar v})"
+  | _, _, .lam (a := a) t => return s!"(.lam (a := {leanTy a}) {← leanTm t})"
+  | _, _, .app (a := a) f x => return s!"(.app (a := {leanTy a}) {← leanTm f} {← leanTm x})"
+  | _, _, .star => return ".star"
+  | _, _, .pair a b => return s!"(.pair {← leanTm a} {← leanTm b})"
+  | _, _, .fst (b := b) t => return s!"(.fst (b := {leanTy b}) {← leanTm t})"
+  | _, _, .snd (a := a) t => return s!"(.snd (a := {leanTy a}) {← leanTm t})"
+  | _, _, .zero => return ".zero"
+  | _, _, .succ t => return s!"(.succ {← leanTm t})"
+  | _, _, .pred t => return s!"(.pred {← leanTm t})"
+  | _, _, .add a b => return s!"(.add {← leanTm a} {← leanTm b})"
+  | _, _, .recNat z s n => return s!"(.recNat {← leanTm z} {← leanTm s} {← leanTm n})"
+  | _, _, .qnat a => return s!"(.qnat {← leanTm a})"
+  | _, _, .qadd a b => return s!"(.qadd {← leanTm a} {← leanTm b})"
+  | _, _, .qsub a b => return s!"(.qsub {← leanTm a} {← leanTm b})"
+  | _, _, .qmul a b => return s!"(.qmul {← leanTm a} {← leanTm b})"
+  | _, _, .qdiv a b => return s!"(.qdiv {← leanTm a} {← leanTm b})"
+  | _, _, .qlt a b => return s!"(.qlt {← leanTm a} {← leanTm b})"
+  | _, _, .dnat a => return s!"(.dnat {← leanTm a})"
+  | _, _, .dhalf a => return s!"(.dhalf {← leanTm a})"
+  | _, _, .dtoq a => return s!"(.dtoq {← leanTm a})"
+  | _, _, _ => throw "the term uses an operation that EmitRattle doesn't support"
+where
+  leanVar : {Γ : List Ty} → {τ : Ty} → Var Γ τ → String
+    | _, _, .here => ".here"
+    | _, _, .there v => s!"(.there {leanVar v})"
+  leanTy : Ty → String
+    | .arrow a b => s!"(.arrow {leanTy a} {leanTy b})"
+    | .prod a b => s!"(.prod {leanTy a} {leanTy b})"
+    | .unit => ".unit" | .nat => ".nat" | .rat => ".rat" | .dyad => ".dyad" | .ord => ".ord" | .hyd => ".hyd"
+
+/-- Whether a term is HAomega's `tmBinom`. Nothing rests on this: the proof is about the printed term. -/
+def isBinom {Γ : List Ty} {τ : Ty} (t : Tm Γ τ) : Bool :=
+  match printTm t, printTm (tmBinom (Γ := [])) with
+  | .ok s, .ok s' => s == s'
+  | _, _ => false
+
 mutual
 partial def eval {Γ : List Ty} {τ : Ty} (t : Tm Γ τ) (env : List Val) : M Val := do
   if erased τ then return .none
   match t with
   | .var v => return env[varIndex v]!
   | .lam body => return .clo body env
+  -- A recursion at the type `nat → nat`, which has its own code.
+  | .app (.app f a) b => do
+      if isBinom f then return ← binary .binomial a b env
+      apply (← apply (← eval f env) (← eval a env)) (← eval b env)
   | .app f a => apply (← eval f env) (← eval a env)
   | .pair a b => return .pair (← eval a env) (← eval b env)
   | .fst t => match ← eval t env with | .pair a _ => return a | _ => throw "fst of no pair"
@@ -166,6 +248,7 @@ partial def eval {Γ : List Ty} {τ : Ty} (t : Tm Γ τ) (env : List Val) : M Va
   | .qadd a b => binary .qadd a b env
   | .qsub a b => binary .qsub a b env
   | .qmul a b => binary .qmul a b env
+  | .qdiv a b => binary .qdiv a b env
   | .qlt a b => binary .qlt a b env
   | .dnat a => unary .dnat a env
   | .dhalf a => unary .dhalf a env
@@ -344,6 +427,8 @@ def Op.names : Op → String × String × String × String
   | .qadd => ("rational::add", "rational.checked_add", "rational.add", "add_gives")
   | .qsub => ("rational::sub", "rational.checked_sub", "rational.sub", "sub_gives")
   | .qmul => ("rational::mul", "rational.checked_mul", "rational.mul", "mul_gives")
+  | .qdiv => ("rational::div", "rational.checked_div", "rational.div", "div_gives")
+  | .binomial => ("natural::binomial", "natural.checked_binomial", "natural.binomial", "binomial_gives")
   | .qlt => ("rational::less", "rational.checked_less", "rational.less", "less_gives")
   | .dhalf => ("dyadic::half", "dyadic.checked_half", "dyadic.half", "half_gives")
   | .dtoq => ("dyadic::to_q", "dyadic.checked_to_q", "dyadic.to_q", "to_q_gives")
@@ -457,15 +542,6 @@ def bodyGives (stmts : List Stmt) (result : Text) : String :=
         s!"    gives_bind \{next = λ {s.name}. {bodyChecked "" " " rest result}}\n      ({s.gives}) (\n{go rest})"
   lets ++ go stmts
 
-def printTy : Ty → Except String String
-  | .unit => return "unit"
-  | .nat => return "nat"
-  | .rat => return "rat"
-  | .dyad => return "dyad"
-  | .arrow a b => return s!"(arrow {← printTy a} {← printTy b})"
-  | .prod a b => return s!"(prod {← printTy a} {← printTy b})"
-  | _ => throw "the term's type has ordinals or hydras"
-
 /-- Breaks a long line at its spaces. -/
 def wrap (indent text : String) : String := Id.run do
   let mut out := ""
@@ -475,34 +551,6 @@ def wrap (indent text : String) : String := Id.run do
       out := out ++ line ++ "\n"; line := indent
     line := if line == indent then line ++ w else line ++ " " ++ w
   return out ++ line
-
-/-- The term, in the syntax of `specs/SystemT.antt`. This is trusted. -/
-def printTm : {Γ : List Ty} → {τ : Ty} → Tm Γ τ → Except String String
-  | _, _, .var v => return s!"(varT {printVar v})"
-  | _, _, .lam (a := a) t => return s!"(lamT {← printTy a} {← printTm t})"
-  | _, _, .app f a => return s!"(appT {← printTm f} {← printTm a})"
-  | _, _, .star => return "starT"
-  | _, _, .pair a b => return s!"(pairT {← printTm a} {← printTm b})"
-  | _, _, .fst t => return s!"(fstT {← printTm t})"
-  | _, _, .snd t => return s!"(sndT {← printTm t})"
-  | _, _, .zero => return "zeroT"
-  | _, _, .succ t => return s!"(succT {← printTm t})"
-  | _, _, .pred t => return s!"(predT {← printTm t})"
-  | _, _, .add a b => return s!"(addT {← printTm a} {← printTm b})"
-  | _, _, .recNat z s n => return s!"(recNatT {← printTm z} {← printTm s} {← printTm n})"
-  | _, _, .qnat a => return s!"(qnatT {← printTm a})"
-  | _, _, .qadd a b => return s!"(qaddT {← printTm a} {← printTm b})"
-  | _, _, .qsub a b => return s!"(qsubT {← printTm a} {← printTm b})"
-  | _, _, .qmul a b => return s!"(qmulT {← printTm a} {← printTm b})"
-  | _, _, .qlt a b => return s!"(qltT {← printTm a} {← printTm b})"
-  | _, _, .dnat a => return s!"(dnatT {← printTm a})"
-  | _, _, .dhalf a => return s!"(dhalfT {← printTm a})"
-  | _, _, .dtoq a => return s!"(dtoqT {← printTm a})"
-  | _, _, _ => throw "the term uses an operation that EmitRattle doesn't support"
-where
-  printVar : {Γ : List Ty} → {τ : Ty} → Var Γ τ → String
-    | _, _, .here => "here"
-    | _, _, .there v => s!"(there {printVar v})"
 
 /-- A type of data, in the code and in the specs. -/
 def dataTy : Ty → Except String Text
@@ -572,7 +620,7 @@ from Rattle.engines.specs.Looping use iterate
 from Rattle.engines.specs.Rational use bind
 from Rattle.engines.specs.SystemT use
     Tm, addT, appT, arrow, dhalfT, dnatT, dtoqT, dyad, fstT, here, lamT, nat, nat_rec, pairT, predT, prod, qaddT,
-    qltT, qmulT, qnatT, qsubT, rat, recNatT, run, sndT, starT, succT, there, unit, varT, zeroT
+    qdivT, qltT, qmulT, qnatT, qsubT, rat, recNatT, run, sndT, starT, succT, there, unit, varT, zeroT
 from Rattle.engines.types use dyadic-D as D, rational-Q as Q
 use Rattle.engines.specs.Dyadic as dyadic
 use Rattle.engines.specs.Natural as natural
@@ -596,7 +644,7 @@ from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use Option, Some, cond, eqb, refl, ℕ, ◌≡◌
 from Rattle.engines.crate.needs use {name}-run-returns-clause-exact-goal
 from Rattle.engines.crate.proofs.Giving use
-    add_gives, add_nat_gives, half_gives, less_gives, mul_gives, sub_gives, succ_gives, to_q_gives
+    add_gives, add_nat_gives, binomial_gives, div_gives, half_gives, less_gives, mul_gives, sub_gives, succ_gives, to_q_gives
 from Rattle.engines.crate.proofs.Rounds use Gives, gives_bind, gives_iterate, gives_some
 from Rattle.engines.specs.{file} use *
 from Rattle.engines.specs.Rational use bind

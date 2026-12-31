@@ -6,6 +6,8 @@
 use std::io;
 use engines::{riemann_sqr, sqrt_index, symplectic_orbit, symplectic_step};
 use engines::{kepler, roots};
+use engines::{banach_fixed_point, ck_advection, exp_taylor, harmonic_trajectory, heat_diffusion};
+use engines::{km_iter, newton_iter, picard_iter, uni_cont, weierstrass_approx};
 use engines::rational::{self, Q};
 
 fn whole(words: &Vec<i128>, i: usize) -> u64 {
@@ -36,6 +38,22 @@ fn show_state(answer: Option<((Q, Q), (Q, Q))>) {
             s.0.0.num, s.0.0.den_pred, s.0.1.num, s.0.1.den_pred,
             s.1.0.num, s.1.0.den_pred, s.1.1.num, s.1.1.den_pred
         ),
+        None => println!("None"),
+    }
+}
+
+#[unconfined]
+fn show_point(answer: Option<(Q, Q)>) {
+    match answer {
+        Some(a) => println!("{} {} {} {}", a.0.num, a.0.den_pred, a.1.num, a.1.den_pred),
+        None => println!("None"),
+    }
+}
+
+#[unconfined]
+fn show_counted(answer: Option<(u64, Q)>) {
+    match answer {
+        Some(a) => println!("{} {} {}", a.0, a.1.num, a.1.den_pred),
         None => println!("None"),
     }
 }
@@ -79,6 +97,26 @@ fn main() {
             show_state(kepler::orbit(point(w, 0), point(w, 4), number(w, 8), number(w, 10), whole(w, 12)));
         } else if name == "root" {
             show_whole(roots::sqrt_index(number(w, 0), whole(w, 2), whole(w, 3)));
+        } else if name == "uni_cont" {
+            show_whole(uni_cont::run(whole(w, 0), whole(w, 1)));
+        } else if name == "banach" {
+            show_counted(banach_fixed_point::run(number(w, 0), whole(w, 2), whole(w, 3)));
+        } else if name == "weierstrass" {
+            show_counted(weierstrass_approx::run(whole(w, 0), whole(w, 1), number(w, 2)));
+        } else if name == "km" {
+            show(km_iter::run(number(w, 0), whole(w, 2)));
+        } else if name == "taylor" {
+            show(exp_taylor::run(whole(w, 0), number(w, 1)));
+        } else if name == "picard" {
+            show(picard_iter::run(number(w, 0), whole(w, 2)));
+        } else if name == "newton" {
+            show(newton_iter::run(number(w, 0), number(w, 2), whole(w, 4)));
+        } else if name == "ck" {
+            show(ck_advection::run(whole(w, 0), whole(w, 1)));
+        } else if name == "harmonic" {
+            show_point(harmonic_trajectory::run(point(w, 0), number(w, 4), whole(w, 6)));
+        } else if name == "heat" {
+            show(heat_diffusion::run(number(w, 0), number(w, 2), number(w, 4), number(w, 6)));
         } else if name == "momentum" {
             show(kepler::momentum(point(w, 0), point(w, 4)));
         } else if name == "add" {

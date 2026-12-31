@@ -1,6 +1,7 @@
 -- Each checked operation gives the exact one's value.
 from Prim.Native.Nat use suc, ℕ
 from RattleGenerated.Prelude use Bool, Some, cond, false, true, ◌+◌, [], pos, ◌^◌, ◌∷◌
+pub from Rattle.engines.crate.proofs.Binomial use binomial_gives
 from Rattle.engines.crate.proofs.Rounds use Gives, gives_bind, gives_guard, gives_some
 from Rattle.engines.specs.Dyadic use checked_to_q, checked_half, half, to_q
 from Rattle.engines.specs.Rational use

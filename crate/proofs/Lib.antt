@@ -4,18 +4,31 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 pub mod Euclid
 pub mod Reducing
 pub mod Rounds
+pub mod Binomial
 pub mod Giving
 pub mod Value
 pub mod Conserved
 pub mod Bracket
 pub mod SqrtIndexTerm
+pub mod WeierstrassApproxTerm
 pub mod SymplecticOrbitTerm
 pub mod RiemannSqr
 pub mod SymplecticStep
 pub mod SymplecticOrbit
 pub mod SqrtIndex
+pub mod UniCont
+pub mod BanachFixedPoint
+pub mod WeierstrassApprox
+pub mod KmIter
+pub mod ExpTaylor
+pub mod PicardIter
+pub mod NewtonIter
+pub mod CkAdvection
+pub mod HarmonicTrajectory
+pub mod HeatDiffusion
+from Binomial use binomial_round, binomial_stops
 from Euclid use gcd_bounds, gcd_round
 from Rounds use stops_here
 from Rattle.core.specs.Lemmas.Auto use with_powers
 
-pub ruleset default_tactic = (with_powers, gcd_round, gcd_bounds, stops_here)
+pub ruleset default_tactic = (with_powers, gcd_round, gcd_bounds, stops_here, binomial_round, binomial_stops)

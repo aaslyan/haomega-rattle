@@ -5,10 +5,18 @@ from Rattle.engines.specs.Looping use iterate
 from RattleGenerated.Prelude use Some, ◌≡◌, ◌≤◌, ◌-◌
 use Rattle.engines.crate.given as given
 use Rattle.engines.specs.Dyadic as dyadic
+use Rattle.engines.specs.Natural as natural
 use Rattle.engines.specs.Rational as rational
 use Rattle.engines.specs.RiemannSqr as riemann_sqr
 use Rattle.engines.specs.SymplecticOrbit as symplectic_orbit
 use Rattle.engines.specs.SqrtIndex as sqrt_index
+use Rattle.engines.specs.BanachFixedPoint as banach_fixed_point
+use Rattle.engines.specs.WeierstrassApprox as weierstrass_approx
+use Rattle.engines.specs.KmIter as km_iter
+use Rattle.engines.specs.ExpTaylor as exp_taylor
+use Rattle.engines.specs.PicardIter as picard_iter
+use Rattle.engines.specs.NewtonIter as newton_iter
+use Rattle.engines.specs.HarmonicTrajectory as harmonic_trajectory
 
 abbrev pub rational-gcd {𝓁} : given.rational-gcd-given {𝓁, _}
 rational-gcd = record {
@@ -20,6 +28,12 @@ abbrev pub dyadic-halved {𝓁} : given.dyadic-halved-given {𝓁, _}
 dyadic-halved = record {
   loop-e = λ now. dyadic.of now.m now.e ≡ dyadic.of now.mant now.exp;
   loop-e-measure = λ now. now.e;
+}
+
+abbrev pub natural-binomial {𝓁} : given.natural-binomial-given {𝓁, _}
+natural-binomial = record {
+  loop-i = λ now. (natural.checked_binomial now.n now.i ≡ Some now.c) × (now.i ≤ now.k);
+  loop-i-measure = λ now. now.k - now.i;
 }
 
 abbrev pub riemann_sqr-loop0 {𝓁} : given.riemann_sqr-loop0-given {𝓁, _}
@@ -43,5 +57,59 @@ sqrt_index-loop0 = record {
 abbrev pub sqrt_index-loop1 {𝓁} : given.sqrt_index-loop1-given {𝓁, _}
 sqrt_index-loop1 = record {
   loop-k = λ now. (iterate sqrt_index.loop1_step now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub banach_fixed_point-loop0 {𝓁} : given.banach_fixed_point-loop0-given {𝓁, _}
+banach_fixed_point-loop0 = record {
+  loop-k = λ now. (iterate (banach_fixed_point.loop0_step now.p0 now.p1) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub weierstrass_approx-loop0 {𝓁} : given.weierstrass_approx-loop0-given {𝓁, _}
+weierstrass_approx-loop0 = record {
+  loop-k = λ now. (iterate (weierstrass_approx.loop0_step now.p0) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub weierstrass_approx-loop1 {𝓁} : given.weierstrass_approx-loop1-given {𝓁, _}
+weierstrass_approx-loop1 = record {
+  loop-k = λ now. (iterate (weierstrass_approx.loop1_step now.p0) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub weierstrass_approx-loop2 {𝓁} : given.weierstrass_approx-loop2-given {𝓁, _}
+weierstrass_approx-loop2 = record {
+  loop-k = λ now. (iterate (weierstrass_approx.loop2_step now.p0 now.p1 now.p2 now.p3 now.p4) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub km_iter-loop0 {𝓁} : given.km_iter-loop0-given {𝓁, _}
+km_iter-loop0 = record {
+  loop-k = λ now. (iterate (km_iter.loop0_step now.p0 now.p1) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub exp_taylor-loop0 {𝓁} : given.exp_taylor-loop0-given {𝓁, _}
+exp_taylor-loop0 = record {
+  loop-k = λ now. (iterate (exp_taylor.loop0_step now.p0) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub picard_iter-loop0 {𝓁} : given.picard_iter-loop0-given {𝓁, _}
+picard_iter-loop0 = record {
+  loop-k = λ now. (iterate (picard_iter.loop0_step now.p0 now.p1) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub newton_iter-loop0 {𝓁} : given.newton_iter-loop0-given {𝓁, _}
+newton_iter-loop0 = record {
+  loop-k = λ now. (iterate (newton_iter.loop0_step now.p0) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
+  loop-k-measure = λ now. now.n - now.k;
+}
+
+abbrev pub harmonic_trajectory-loop0 {𝓁} : given.harmonic_trajectory-loop0-given {𝓁, _}
+harmonic_trajectory-loop0 = record {
+  loop-k = λ now. (iterate (harmonic_trajectory.loop0_step now.p0) now.start now.k ≡ Some now.s) × (now.k ≤ now.n);
   loop-k-measure = λ now. now.n - now.k;
 }

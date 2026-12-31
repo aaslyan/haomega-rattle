@@ -122,8 +122,8 @@ theorem flat_flatOne_some_props (n : Nat) (F F' e : JExprN)
       (F'.toTm (.var .here)).eval (Env.cons (σ := WTy) W Env.nil) =
         (F.toTm (.var .here)).eval (Env.cons (σ := WTy) W Env.nil) := by
   induction F generalizing F' e with
-  | var _ => exact Option.noConfusion (congrArg Prod.snd h)
-  | const _ => exact Option.noConfusion (congrArg Prod.snd h)
+  | var _ => exact absurd (congrArg Prod.snd h) (by simp [flatOne])
+  | const _ => exact absurd (congrArg Prod.snd h) (by simp [flatOne])
   | integ a _ =>
     have h1 : F' = .var n := (congrArg Prod.fst h).symm
     have h2 : e = a := (Option.some.inj (congrArg Prod.snd h)).symm
@@ -155,7 +155,7 @@ theorem flat_flatOne_some_props (n : Nat) (F F' e : JExprN)
           ⟨⟨hF_cc.1, hcc₁⟩, hcc₂⟩, fun W hW ↦ ?_⟩
         exact congrArg (((tmJetAdd (Γ := [WTy])).eval (Env.cons (σ := WTy) W Env.nil))
           ((a.toTm (.var .here)).eval (Env.cons (σ := WTy) W Env.nil))) (heval W hW)
-      · exact Option.noConfusion (congrArg Prod.snd h)
+      · exact absurd (congrArg Prod.snd h) (by simp [flatOne])
   | sub a b iha ihb =>
     dsimp [flatOne] at h
     split at h
@@ -180,7 +180,7 @@ theorem flat_flatOne_some_props (n : Nat) (F F' e : JExprN)
           ⟨⟨hF_cc.1, hcc₁⟩, hcc₂⟩, fun W hW ↦ ?_⟩
         exact congrArg (((tmJetSub (Γ := [WTy])).eval (Env.cons (σ := WTy) W Env.nil))
           ((a.toTm (.var .here)).eval (Env.cons (σ := WTy) W Env.nil))) (heval W hW)
-      · exact Option.noConfusion (congrArg Prod.snd h)
+      · exact absurd (congrArg Prod.snd h) (by simp [flatOne])
   | mul a b iha ihb =>
     dsimp [flatOne] at h
     split at h
@@ -205,7 +205,7 @@ theorem flat_flatOne_some_props (n : Nat) (F F' e : JExprN)
           ⟨⟨hF_cc.1, hcc₁⟩, hcc₂⟩, fun W hW ↦ ?_⟩
         exact congrArg (((tmJetMul (Γ := [WTy])).eval (Env.cons (σ := WTy) W Env.nil))
           ((a.toTm (.var .here)).eval (Env.cons (σ := WTy) W Env.nil))) (heval W hW)
-      · exact Option.noConfusion (congrArg Prod.snd h)
+      · exact absurd (congrArg Prod.snd h) (by simp [flatOne])
 
 /-- Replace the first `.integ` in a list of equations by `.var idx`, returning the updated list and the extracted integrand. -/
 def flatSysOne (idx : Nat) :
@@ -253,7 +253,7 @@ theorem flat_flatSysOne_some_props (n : Nat) (tail tail' : List (Tm [] JetTy × 
       ∀ (w : Nat) (hw : w < tail.length) (hw' : w < tail'.length),
         eqStepEval tail'[w] W = eqStepEval tail[w] W := by
   induction tail generalizing tail' e with
-  | nil => exact Option.noConfusion (congrArg Prod.snd h)
+  | nil => exact absurd (congrArg Prod.snd h) (by simp [flatSysOne])
   | cons hd rest ih =>
     rcases hd with ⟨A, F⟩
     have hhd := htail (A, F) List.mem_cons_self
@@ -303,7 +303,7 @@ theorem flat_flatSysOne_some_props (n : Nat) (tail tail' : List (Tm [] JetTy × 
           | succ u =>
             dsimp only [List.getElem_cons_succ]
             exact heval W hW u (Nat.lt_of_succ_lt_succ hw) (Nat.lt_of_succ_lt_succ hw')
-      · exact Option.noConfusion (congrArg Prod.snd h)
+      · exact absurd (congrArg Prod.snd h) (by simp [flatSysOne])
 
 /-- One flattening step on a system `sys` preserves `GPACSys`, decreases the total `flatCount` by `1`, and preserves `solN` values on `< sys.length`. -/
 theorem flat_step_solN_val (sys sys' : List (Tm [] JetTy × JExprN)) (e : JExprN)

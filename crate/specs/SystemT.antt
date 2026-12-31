@@ -45,6 +45,7 @@ pub data Tm : List Ty → Ty → Type 0 where
   qaddT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ rat
   qsubT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ rat
   qmulT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ rat
+  qdivT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ rat
   qltT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ nat
   dnatT : {Γ : List Ty} → Tm Γ nat → Tm Γ dyad
   dhalfT : {Γ : List Ty} → Tm Γ dyad → Tm Γ dyad
@@ -80,6 +81,7 @@ eval (qnatT t) env = rational.from_nat (eval t env)
 eval (qaddT s t) env = rational.add (eval s env) (eval t env)
 eval (qsubT s t) env = rational.sub (eval s env) (eval t env)
 eval (qmulT s t) env = rational.mul (eval s env) (eval t env)
+eval (qdivT s t) env = rational.div (eval s env) (eval t env)
 eval (qltT s t) env = rational.less (eval s env) (eval t env)
 eval (dnatT t) env = dyadic.from_nat (eval t env)
 eval (dhalfT t) env = dyadic.half (eval t env)

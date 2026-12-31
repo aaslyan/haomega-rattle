@@ -1757,7 +1757,7 @@ theorem no_uniform_modulus_without_tail_info (N₀ : Nat) :
     have hF1 : (F₁.evalPoly (N₀ + 2) ⟨1, 1⟩).val = 0 := by
       rw [jet_evalPoly_val_eq_sum]
       refine Finset.sum_eq_zero fun n _ ↦ ?_
-      dsimp [F₁]
+      try dsimp [F₁]
       rw [Q.val_zero, zero_mul]
     have hF2 : (F₂.evalPoly (N₀ + 2) ⟨1, 1⟩).val = 2 := by
       rw [jet_evalPoly_val_eq_sum, Finset.sum_range_succ]

@@ -6,7 +6,7 @@ from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use Option, Some, cond, eqb, refl, ℕ, ◌≡◌
 from Rattle.engines.crate.needs use sqrt_index-run-returns-clause-exact-goal
 from Rattle.engines.crate.proofs.Giving use
-    add_gives, add_nat_gives, half_gives, less_gives, mul_gives, sub_gives, succ_gives, to_q_gives
+    add_gives, add_nat_gives, binomial_gives, div_gives, half_gives, less_gives, mul_gives, sub_gives, succ_gives, to_q_gives
 from Rattle.engines.crate.proofs.Rounds use Gives, gives_bind, gives_iterate, gives_some
 from Rattle.engines.specs.SqrtIndex use checked, exact, normal, loop0, loop0_exact, loop0_step, loop0_step_exact, loop1, loop1_exact, loop1_step, loop1_step_exact
 from Rattle.engines.specs.Rational use bind

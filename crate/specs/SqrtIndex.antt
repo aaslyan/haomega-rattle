@@ -5,7 +5,7 @@ from Rattle.engines.specs.Looping use iterate
 from Rattle.engines.specs.Rational use bind
 from Rattle.engines.specs.SystemT use
     Tm, addT, appT, arrow, dhalfT, dnatT, dtoqT, dyad, fstT, here, lamT, nat, nat_rec, pairT, predT, prod, qaddT,
-    qltT, qmulT, qnatT, qsubT, rat, recNatT, run, sndT, starT, succT, there, unit, varT, zeroT
+    qdivT, qltT, qmulT, qnatT, qsubT, rat, recNatT, run, sndT, starT, succT, there, unit, varT, zeroT
 from Rattle.engines.types use dyadic-D as D, rational-Q as Q
 use Rattle.engines.specs.Dyadic as dyadic
 use Rattle.engines.specs.Natural as natural

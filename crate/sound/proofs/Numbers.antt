@@ -1,0 +1,133 @@
+-- The arithmetic of specs/Rational.antt and specs/Dyadic.antt is HAomega's.
+from RattleGenerated.Prelude use ThisTarget
+mod Numbers ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌^◌, ◌%◌
+from RattleGenerated.Prelude use Bool, cond, eqb, false, refl, true, ◌≡◌
+from RattleIntegers.Integer use ltb_ℤ, magnitude, neg_ℤ, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌, ◌-ℤ◌, ◌/ℤ◌
+from Rattle.engines.types use rational-Q as Q, dyadic-D as D
+from Rattle.engines_sound.specs use dyadic, int, number
+from Rattle.engines_sound.crate.proofs.Integers use abs_to, add_native, add_to, below_zero, div_to, less_sign, mul_native, mul_to, neg_to, sign_is, sign_to, sub_to
+from std.Path use ap, ap₂, sym, ◌∙◌
+from ml.HAomega.Rationals use HAomega-Q, Q-add, Q-den, Q-div, Q-lt_n, Q-mul, Q-neg, Q-of_nat, Q-sub, Q-zero
+from ml.HAomega.Dyadics use D-half, D-of_nat, D-to_q, HAomega-D
+use Rattle.engines.specs.Rational as rational
+use Rattle.engines.specs.Dyadic as dyadics
+use ml.Base.Int as I
+use ml.Base.Nat as N
+use ml.Base.NatLaws as NL
+use ml.Init.Data.Int.Basic as IB
+use ml.Init.Data.Int.DivMod.Basic as DB
+use ml.Plain as plain
+
+one_more : (n : ℕ) → N.Nat-add n 1 ≡ suc n
+one_more n = refl
+
+zero_to : (n : ℕ) → plain.is_zero n ≡ eqb n 0
+zero_to zero = refl
+zero_to (suc n) = grind
+
+euclid_to : (steps a b : ℕ) → plain.euclid steps a b ≡ rational.euclid steps a b
+euclid_to zero a b = refl
+euclid_to (suc steps) a zero = refl
+euclid_to (suc steps) a (suc b) = euclid_to steps (suc b) (a % suc b)
+
+pick : (b : Bool) {x y : HAomega-Q} {u v : Q} → x ≡ number u → y ≡ number v
+    → elim b as (λ _. HAomega-Q) [ false ↦ y | true ↦ x ] ≡ number (cond b u v)
+pick true first second = first
+pick false first second = second
+
+pub of_to : (n : ℤ) (d : ℕ) → plain.Plain-of (int n) d ≡ number (rational.of n d)
+of_to n zero = refl
+of_to n (suc d) =
+    let g = rational.gcd (magnitude n) (suc d) in
+    ap (λ m. plain.reduced (int n) (suc d) (plain.euclid (suc d) m (suc d))) (abs_to n)
+    ∙ ap (plain.reduced (int n) (suc d)) (euclid_to (suc d) (magnitude n) (suc d))
+    ∙ ap (λ b. elim b as (λ _. HAomega-Q) [
+        | false ↦ record { num = DB.Int-tdiv (int n) (I.of_nat g); den_pred = N.Nat-sub (suc d / g) 1 }
+        | true ↦ Q-zero
+      ]) (zero_to g)
+    ∙ pick (eqb g 0) {u = rational.zero_q} refl
+      (ap₂ (λ num den. record { num = num; den_pred = den }) (div_to n g) (NL.Nat-sub_native (suc d / g) 1))
+
+scaled : (a b : Q) → IB.Int-mul (int a.num) (I.of_nat (Q-den (number b))) ≡ int (a.num *ℤ pos (rational.den b))
+scaled a b = mul_to a.num (pos (rational.den b))
+
+pub add_is : (a b : Q) → Q-add (number a) (number b) ≡ number (rational.add a b)
+add_is a b =
+    let x = a.num *ℤ pos (rational.den b) in
+    let y = b.num *ℤ pos (rational.den a) in
+    plain.add-eq (number a) (number b)
+    ∙ ap₂ plain.Plain-of (ap₂ IB.Int-add (scaled a b) (scaled b a) ∙ add_to x y)
+      (mul_native (rational.den a) (rational.den b))
+    ∙ of_to (x +ℤ y) (rational.den a * rational.den b)
+
+pub neg_is : (a : Q) → Q-neg (number a) ≡ number (rational.neg a)
+neg_is a = ap (λ it. record { num = it; den_pred = a.den_pred }) (neg_to a.num)
+
+pub sub_is : (a b : Q) → Q-sub (number a) (number b) ≡ number (rational.sub a b)
+sub_is a b = ap (Q-add (number a)) (neg_is b) ∙ add_is a (rational.neg b)
+
+pub mul_is : (a b : Q) → Q-mul (number a) (number b) ≡ number (rational.mul a b)
+mul_is a b =
+    plain.mul-eq (number a) (number b)
+    ∙ ap₂ plain.Plain-of (mul_to a.num b.num) (mul_native (rational.den a) (rational.den b))
+    ∙ of_to (a.num *ℤ b.num) (rational.den a * rational.den b)
+
+quotient_is : (a b : Q) → plain.quotient (number a) (number b) ≡ number (rational.quotient a b)
+quotient_is a b =
+    ap₂ plain.Plain-of (scaled a b)
+      (ap (N.Nat-mul (rational.den a)) (abs_to b.num) ∙ mul_native (rational.den a) (magnitude b.num))
+    ∙ of_to (a.num *ℤ pos (rational.den b)) (rational.den a * magnitude b.num)
+
+pub div_is : (a b : Q) → Q-div (number a) (number b) ≡ number (rational.div a b)
+div_is a b =
+    let q = plain.quotient (number a) (number b) in
+    let signed = λ (s : Bool). elim s as (λ _. HAomega-Q) [ false ↦ q | true ↦ Q-neg q ] in
+    plain.div-eq (number a) (number b)
+    ∙ ap (λ z. elim z as (λ _. HAomega-Q) [ false ↦ signed (plain.is_negative (int b.num)) | true ↦ Q-zero ])
+      (ap plain.is_zero (abs_to b.num) ∙ zero_to (magnitude b.num))
+    ∙ pick (rational.is_zero b) {u = rational.zero_q} refl
+      (ap signed (sign_to b.num ∙ sym (sign_is b.num))
+      ∙ pick (rational.is_negative b) (ap Q-neg (quotient_is a b) ∙ neg_is (rational.quotient a b)) (quotient_is a b))
+
+pub less_is : (a b : Q) → Q-lt_n (number a) (number b) ≡ rational.less a b
+less_is a b =
+    let x = a.num *ℤ pos (rational.den b) in
+    let y = b.num *ℤ pos (rational.den a) in
+    plain.less-eq (number a) (number b)
+    ∙ ap (λ z. elim (plain.is_negative z) as (λ _. ℕ) [ false ↦ 1 | true ↦ 0 ])
+      (ap₂ IB.Int-sub (scaled b a) (ap (λ z. IB.Int-add z (I.of_nat 1)) (scaled a b) ∙ add_to x (pos 1))
+      ∙ sub_to y (x +ℤ pos 1))
+    ∙ ap (λ b. elim b as (λ _. ℕ) [ false ↦ 1 | true ↦ 0 ]) (sign_to (y -ℤ (x +ℤ pos 1)) ∙ less_sign x y)
+    ∙ last (ltb_ℤ x y)
+  where
+    last : (b : Bool) → elim (cond b false true) as (λ _. ℕ) [ false ↦ 1 | true ↦ 0 ] ≡ cond b 1 0
+    last true = refl
+    last false = refl
+
+dyadic_to : (m : ℤ) (k : ℕ) → plain.dyadic (int m) k ≡ dyadic (dyadics.of m k)
+dyadic_to m zero = refl
+dyadic_to m (suc k) =
+    ap (λ z. elim z as (λ _. HAomega-D) [
+        | false ↦ record { mant = int m; exp = suc k }
+        | true ↦ plain.dyadic (DB.Int-tdiv (int m) (I.of_nat 2)) k
+      ]) (ap (λ a. plain.is_zero (a % 2)) (abs_to m) ∙ zero_to (magnitude m % 2))
+    ∙ go (dyadic_to (m /ℤ pos 2) k) (eqb (magnitude m % 2) 0)
+  where
+    go : plain.dyadic (int (m /ℤ pos 2)) k ≡ dyadic (dyadics.of (m /ℤ pos 2) k)
+        → (b : Bool)
+        → elim b as (λ _. HAomega-D) [
+            | false ↦ record { mant = int m; exp = suc k }
+            | true ↦ plain.dyadic (DB.Int-tdiv (int m) (I.of_nat 2)) k
+          ]
+          ≡ dyadic (cond b (dyadics.of (m /ℤ pos 2) k) (record { mant = m; exp = suc k }))
+    go smaller true = ap (λ z. plain.dyadic z k) (div_to m 2) ∙ smaller
+    go smaller false = refl
+
+pub half_is : (a : D) → D-half (dyadic a) ≡ dyadic (dyadics.half a)
+half_is a = plain.half-eq (dyadic a) ∙ dyadic_to a.mant (suc a.exp)
+
+pub to_q_is : (a : D) → D-to_q (dyadic a) ≡ number (dyadics.to_q a)
+to_q_is a =
+    plain.to_q-eq (dyadic a) ∙ ap (plain.Plain-of (int a.mant)) (NL.Nat-pow_native 2 a.exp) ∙ of_to a.mant (2 ^ a.exp)

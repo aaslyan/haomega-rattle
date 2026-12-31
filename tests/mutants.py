@@ -32,12 +32,35 @@ MUTANTS = [
     ("src/roots.rt", "sqrt_index::run(q, n, bound)", "sqrt_index::run(q, n, bound / 2)", "half of the range searched"),
     ("specs/Momentum.antt", "sub (mul r.0 v.1) (mul r.1 v.0)", "sub (mul r.0 v.1) (mul r.0 v.0)", "x vy - x vx, which isn't conserved"),
     ("src/roots.rt", "specs.IsAbove n (k + 1) q", "specs.IsAbove n k q", "a claim stronger than the truth"),
+    ("src/natural.rt", "(i as u128) + 1", "(i as u128) + 2", "a wrong row of Pascal's triangle"),
+    ("src/natural.rt", "next > 18446744073709551615", "next > 9223372036854775807", "None where the coefficient fits"),
+    ("src/uni_cont.rt", "natural::add(a1, a0)", "natural::add(a1, a1)", "a modulus without the Lipschitz scale"),
+    ("src/banach_fixed_point.rt", "Some((a2, t1))", "Some((a1, t1))", "the seed's scale for the count"),
+    ("src/weierstrass_approx.rt", "natural::sub(p1, k)", "p1", "(1 - x)ⁿ for (1 - x)ⁿ⁻ᵏ"),
+    ("src/weierstrass_approx.rt", "if t0 == 0 { t1 }", "if t0 == 1 { t1 }", "the special case at the wrong degree"),
+    ("src/km_iter.rt", "rational::add(s, t0)", "rational::sub(s, t0)", "a difference for the midpoint"),
+    ("src/exp_taylor.rt", "rational::from_nat(t1)", "rational::from_nat(k)", "k for k + 1"),
+    ("src/picard_iter.rt", "rational::add(p0, t0)", "rational::add(p0, s)", "the slope left out"),
+    ("src/newton_iter.rt", "rational::sub(s, t3)", "rational::add(s, t3)", "a step the wrong way"),
+    ("src/ck_advection.rt", "rational::from_nat(t1)", "rational::from_nat(t0)", "the coefficient before the right one"),
+    ("src/harmonic_trajectory.rt", "rational::sub(s.1, t2)", "rational::add(s.1, t2)", "a force of the wrong sign"),
+    ("src/heat_diffusion.rt", "rational::mul(a3, t2)", "rational::mul(a3, t1)", "one neighbour left out"),
+    # The crate that ties the engines to HAomega. Its claims are made stronger, or its numbers or arguments wrong.
+    ("sound/src/lib.rt", "specs.IsRoot q n bound v", "specs.IsRoot q n bound (v + 1)", "the index after the right one"),
+    ("sound/src/lib.rt", "specs.IsModulus j n v", "specs.IsModulus j (n + 1) v", "twice the precision that the modulus gives"),
+    ("sound/src/lib.rt", "specs.Settles x0 k0 n v", "specs.Settles x0 (k0 + 1) n v", "a smaller first step than the engine is told"),
+    ("sound/src/lib.rt", "specs.riemann_sqr h n }", "specs.riemann_sqr h (n + 1) }", "a sum with one more step"),
+    ("sound/src/lib.rt", "run(left, here, right, r)", "run(here, left, right, r)", "two cells swapped"),
+    ("sound/specs/Lib.antt", "den_pred = a.den_pred }", "den_pred = 0 }", "numbers without their denominator"),
 ]
 
 
-def trial(crate):
+TARGETS = ["//:engines.dev", "//sound:engines_sound.dev"]
+
+
+def trial(crate, target):
     done = subprocess.run(
-        ["nice", os.path.expanduser("~/bin/bazel"), "run", "//:engines.dev"], cwd=crate, capture_output=True, text=True
+        ["nice", os.path.expanduser("~/bin/bazel"), "run", target], cwd=crate, capture_output=True, text=True
     )
     text = done.stdout + done.stderr
     error = re.search(r"^error: (.*(?:\n.*-->.*)?)", text, re.M)
@@ -46,9 +69,10 @@ def trial(crate):
 
 def main():
     crate = sys.argv[1]
-    ok, why = trial(crate)
-    if not ok:
-        sys.exit(f"the unchanged crate fails: {why}")
+    for target in TARGETS:
+        ok, why = trial(crate, target)
+        if not ok:
+            sys.exit(f"the unchanged crate fails: {why}")
     print("unchanged: passes", flush=True)
     bad = 0
     for name, old, new, what in MUTANTS:
@@ -61,7 +85,7 @@ def main():
             with open(path, "w") as f:
                 f.write(text.replace(old, new, 1))
             start = time.time()
-            ok, why = trial(crate)
+            ok, why = trial(crate, TARGETS[name.startswith("sound/")])
         finally:
             with open(path, "w") as f:
                 f.write(text)
@@ -69,7 +93,7 @@ def main():
         print(f"{'PASSES ' if ok else 'refused'} {name}: {what} [{time.time() - start:.1f} s]")
         if not ok:
             print("      " + " ".join(why.split())[:230], flush=True)
-    ok, why = trial(crate)
+    ok, why = trial(crate, TARGETS[1])  # it depends on the other
     print("restored: " + ("passes" if ok else "FAILS " + why))
     print(f"{len(MUTANTS)} wrong changes, {bad} accepted")
     return 1 if bad or not ok else 0

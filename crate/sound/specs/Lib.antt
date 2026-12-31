@@ -1,0 +1,91 @@
+-- What the contracts of this crate mean: the translations of HAomega's evaluator, of the engines' terms and of the
+-- statements in lean/Engines.lean, on the numbers of Rattle's contracts.
+from Prim.Native.Nat use ℕ
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from Rattle.engines.types use rational-Q as Q, dyadic-D as D
+from ml.HAomega.Dyadics use HAomega-D
+from ml.HAomega.Rationals use HAomega-Q
+from ml.HAomega.Syntax use Env-nil, HAomega-Tm, HAomega-Ty, Tm-eval, Ty-Interp
+from ml.Init.Prelude use List-nil-con
+use ml.Base.Int as lean
+use ml.Engines as theorems
+use ml.Printed as terms
+
+-- ---- The same numbers in Lean
+
+abbrev pub int : ℤ → lean.ℤ
+int (pos n) = lean.of_nat n
+int (negsuc n) = lean.neg_succ n
+
+abbrev pub number : Q → HAomega-Q
+number a = record { num = int a.num; den_pred = a.den_pred }
+
+abbrev pub dyadic : D → HAomega-D
+dyadic a = record { mant = int a.mant; exp = a.exp }
+
+abbrev pub point : Q × Q → HAomega-Q × HAomega-Q
+point a = (number a.0, number a.1)
+
+abbrev pub state : (Q × Q) × (Q × Q) → (HAomega-Q × HAomega-Q) × (HAomega-Q × HAomega-Q)
+state a = (point a.0, point a.1)
+
+abbrev pub counted : ℕ × Q → ℕ × HAomega-Q
+counted a = (a.0, number a.1)
+
+-- ---- HAomega's theorems
+
+abbrev pub IsModulus : (j n m : ℕ) → Type 0
+IsModulus = theorems.IsModulus
+
+abbrev pub Settles : (x0 : Q) (k0 n : ℕ) → ℕ × Q → Type 0
+Settles x0 k0 n v = theorems.Settles (number x0) k0 n v.0 (number v.1)
+
+abbrev pub IsRoot : (q : Q) (n bound k : ℕ) → Type 0
+IsRoot q = theorems.IsRoot (number q)
+
+-- ---- The values of the engines' terms
+
+abbrev pub value : {τ : HAomega-Ty} → HAomega-Tm List-nil-con τ → Ty-Interp τ
+value {τ} t = Tm-eval {Γ = List-nil-con} {τ = τ} t Env-nil
+
+abbrev pub riemann_sqr : Q → ℕ → HAomega-Q
+riemann_sqr h n = value terms.riemann_sqr (number h) n
+
+abbrev pub symplectic_step : (Q × Q) → (Q × Q) → Q → Q → (HAomega-Q × HAomega-Q) × (HAomega-Q × HAomega-Q)
+symplectic_step r v dt kappa = value terms.symplectic_step (point r) (point v) (number dt) (number kappa)
+
+abbrev pub symplectic_orbit : (Q × Q) → (Q × Q) → Q → Q → ℕ → (HAomega-Q × HAomega-Q) × (HAomega-Q × HAomega-Q)
+symplectic_orbit r v dt kappa n = value terms.symplectic_orbit (point r) (point v) (number dt) (number kappa) n
+
+abbrev pub sqrt_index : Q → ℕ → ℕ → ℕ
+sqrt_index q n bound = value terms.sqrt_index (number q) n bound
+
+abbrev pub uni_cont : ℕ → ℕ → ℕ
+uni_cont j n = value terms.uni_cont j n
+
+abbrev pub banach_fixed_point : Q → ℕ → ℕ → ℕ × HAomega-Q
+banach_fixed_point x0 k0 n = value terms.banach_fixed_point (number x0) k0 n
+
+abbrev pub weierstrass_approx : ℕ → ℕ → Q → ℕ × HAomega-Q
+weierstrass_approx k0 n x = value terms.weierstrass_approx k0 n (number x)
+
+abbrev pub km_iter : Q → ℕ → HAomega-Q
+km_iter x0 n = value terms.km_iter (number x0) n
+
+abbrev pub exp_taylor : ℕ → Q → HAomega-Q
+exp_taylor n x = value terms.exp_taylor n (number x)
+
+abbrev pub picard_iter : Q → ℕ → HAomega-Q
+picard_iter y0 n = value terms.picard_iter (number y0) n
+
+abbrev pub newton_iter : Q → Q → ℕ → HAomega-Q
+newton_iter y x0 n = value terms.newton_iter (number y) (number x0) n
+
+abbrev pub ck_advection : ℕ → ℕ → HAomega-Q
+ck_advection j k = value terms.ck_advection j k
+
+abbrev pub harmonic_trajectory : (Q × Q) → Q → ℕ → HAomega-Q × HAomega-Q
+harmonic_trajectory s dt n = value terms.harmonic_trajectory (point s) (number dt) n
+
+abbrev pub heat_diffusion : Q → Q → Q → Q → HAomega-Q
+heat_diffusion left here right r = value terms.heat_diffusion (number left) (number here) (number right) (number r)

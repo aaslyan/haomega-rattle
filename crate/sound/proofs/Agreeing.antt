@@ -1,0 +1,236 @@
+-- Each engine's contract with HAomega's own term, evaluator and theorems.
+from RattleGenerated.Prelude use ThisTarget
+mod Agreeing ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use [], refl, ◌≡◌
+from Rattle.engines.types use rational-Q as Q
+from Rattle.engines_sound.crate.needs use
+    riemann_sqr-returns-clause-haomega-goal,
+    symplectic_step-returns-clause-haomega-goal,
+    symplectic_orbit-returns-clause-haomega-goal,
+    sqrt_index-returns-clause-haomega-goal,
+    uni_cont-returns-clause-haomega-goal,
+    banach_fixed_point-returns-clause-haomega-goal,
+    weierstrass_approx-returns-clause-haomega-goal,
+    km_iter-returns-clause-haomega-goal,
+    exp_taylor-returns-clause-haomega-goal,
+    picard_iter-returns-clause-haomega-goal,
+    newton_iter-returns-clause-haomega-goal,
+    ck_advection-returns-clause-haomega-goal,
+    harmonic_trajectory-returns-clause-haomega-goal,
+    heat_diffusion-returns-clause-haomega-goal,
+    uni_cont-returns-clause-modulus-goal,
+    banach_fixed_point-returns-clause-settles-goal,
+    sqrt_index-returns-clause-root-goal
+from Rattle.engines_sound.specs use counted, number, point, state
+from Rattle.engines.specs.SystemT use Tm, Ty, eval
+from Rattle.engines_sound.crate.proofs.Relating use Same, SameEnv, same_value, tm, ty
+from ml.HAomega.Rationals use HAomega-Q
+from ml.HAomega.Syntax use Env-nil, Tm-eval
+from ml.Init.Prelude use List-nil-con
+from std.Path use ap, ap₂, sym, transport, ◌∙◌
+use Rattle.engines_sound.specs as specs
+use ml.Engines as theorems
+use Rattle.engines.specs.RiemannSqr as riemann_sqr
+use Rattle.engines.specs.SymplecticStep as symplectic_step
+use Rattle.engines.specs.SymplecticOrbit as symplectic_orbit
+use Rattle.engines.specs.SqrtIndex as sqrt_index
+use Rattle.engines.specs.UniCont as uni_cont
+use Rattle.engines.specs.BanachFixedPoint as banach_fixed_point
+use Rattle.engines.specs.WeierstrassApprox as weierstrass_approx
+use Rattle.engines.specs.KmIter as km_iter
+use Rattle.engines.specs.ExpTaylor as exp_taylor
+use Rattle.engines.specs.PicardIter as picard_iter
+use Rattle.engines.specs.NewtonIter as newton_iter
+use Rattle.engines.specs.CkAdvection as ck_advection
+use Rattle.engines.specs.HarmonicTrajectory as harmonic_trajectory
+use Rattle.engines.specs.HeatDiffusion as heat_diffusion
+
+empty : SameEnv [] tt Env-nil
+empty _ v = elim v [ ]
+
+-- The value of a closed term and of its copy.
+closed : {a : Ty} (t : Tm [] a) → Same a (eval t tt) (Tm-eval {Γ = List-nil-con} {τ = ty a} (tm t) Env-nil)
+closed t = same_value t empty
+
+both : {A B : Type 0} {a a' : A} {b b' : B} → a ≡ a' → b ≡ b' → ◌≡◌ {A = A × B} (a, b) (a', b')
+both p q = ap₂ (λ x y. (x, y)) p q
+
+-- ---- riemann_sqr
+
+riemann_sqr_is : (h : Q) (n : ℕ) → number (riemann_sqr.exact h n) ≡ specs.riemann_sqr h n
+riemann_sqr_is h n =
+    let same = closed riemann_sqr.term h (number h) refl n n refl in
+    sym (same)
+
+pub riemann_sqr-returns-clause-haomega {𝓁} : riemann_sqr-returns-clause-haomega-goal {𝓁}
+riemann_sqr-returns-clause-haomega known v found =
+    ap number (known.run.ensures.exact v found) ∙ riemann_sqr_is known.args.h known.args.n
+
+-- ---- symplectic_step
+
+symplectic_step_is : (r : Q × Q) (v : Q × Q) (dt : Q) (kappa : Q) → state (symplectic_step.exact r v dt kappa) ≡ specs.symplectic_step r v dt kappa
+symplectic_step_is r v dt kappa =
+    let same = closed symplectic_step.term r (point r) (refl, refl) v (point v) (refl, refl) dt (number dt) refl kappa (number kappa) refl in
+    sym (both (both (same.0.0) (same.0.1)) (both (same.1.0) (same.1.1)))
+
+pub symplectic_step-returns-clause-haomega {𝓁} : symplectic_step-returns-clause-haomega-goal {𝓁}
+symplectic_step-returns-clause-haomega known v found =
+    ap state (known.run.ensures.exact v found) ∙ symplectic_step_is known.args.r known.args.v known.args.dt known.args.kappa
+
+-- ---- symplectic_orbit
+
+symplectic_orbit_is : (r : Q × Q) (v : Q × Q) (dt : Q) (kappa : Q) (n : ℕ) → state (symplectic_orbit.exact r v dt kappa n) ≡ specs.symplectic_orbit r v dt kappa n
+symplectic_orbit_is r v dt kappa n =
+    let same = closed symplectic_orbit.term r (point r) (refl, refl) v (point v) (refl, refl) dt (number dt) refl kappa (number kappa) refl n n refl in
+    sym (both (both (same.0.0) (same.0.1)) (both (same.1.0) (same.1.1)))
+
+pub symplectic_orbit-returns-clause-haomega {𝓁} : symplectic_orbit-returns-clause-haomega-goal {𝓁}
+symplectic_orbit-returns-clause-haomega known v found =
+    ap state (known.run.ensures.exact v found) ∙ symplectic_orbit_is known.args.r known.args.v known.args.dt known.args.kappa known.args.n
+
+-- ---- sqrt_index
+
+sqrt_index_is : (q : Q) (n : ℕ) (bound : ℕ) → sqrt_index.exact q n bound ≡ specs.sqrt_index q n bound
+sqrt_index_is q n bound =
+    let same = closed sqrt_index.term q (number q) refl n n refl bound bound refl in
+    sym (same)
+
+pub sqrt_index-returns-clause-haomega {𝓁} : sqrt_index-returns-clause-haomega-goal {𝓁}
+sqrt_index-returns-clause-haomega known v found =
+    known.run.ensures.exact v found ∙ sqrt_index_is known.args.q known.args.n known.args.bound
+
+-- ---- uni_cont
+
+uni_cont_is : (j : ℕ) (n : ℕ) → uni_cont.exact j n ≡ specs.uni_cont j n
+uni_cont_is j n =
+    let same = closed uni_cont.term j j refl n n refl in
+    sym (same)
+
+pub uni_cont-returns-clause-haomega {𝓁} : uni_cont-returns-clause-haomega-goal {𝓁}
+uni_cont-returns-clause-haomega known v found =
+    known.run.ensures.exact v found ∙ uni_cont_is known.args.j known.args.n
+
+-- ---- banach_fixed_point
+
+banach_fixed_point_is : (x0 : Q) (k0 : ℕ) (n : ℕ) → counted (banach_fixed_point.exact x0 k0 n) ≡ specs.banach_fixed_point x0 k0 n
+banach_fixed_point_is x0 k0 n =
+    let same = closed banach_fixed_point.term x0 (number x0) refl k0 k0 refl n n refl in
+    sym (both (same.0) (same.1))
+
+pub banach_fixed_point-returns-clause-haomega {𝓁} : banach_fixed_point-returns-clause-haomega-goal {𝓁}
+banach_fixed_point-returns-clause-haomega known v found =
+    ap counted (known.run.ensures.exact v found) ∙ banach_fixed_point_is known.args.x0 known.args.k0 known.args.n
+
+-- ---- weierstrass_approx
+
+weierstrass_approx_is : (k0 : ℕ) (n : ℕ) (x : Q) → counted (weierstrass_approx.exact k0 n x) ≡ specs.weierstrass_approx k0 n x
+weierstrass_approx_is k0 n x =
+    let same = closed weierstrass_approx.term k0 k0 refl n n refl x (number x) refl in
+    sym (both (same.0) (same.1))
+
+pub weierstrass_approx-returns-clause-haomega {𝓁} : weierstrass_approx-returns-clause-haomega-goal {𝓁}
+weierstrass_approx-returns-clause-haomega known v found =
+    ap counted (known.run.ensures.exact v found) ∙ weierstrass_approx_is known.args.k0 known.args.n known.args.x
+
+-- ---- km_iter
+
+km_iter_is : (x0 : Q) (n : ℕ) → number (km_iter.exact x0 n) ≡ specs.km_iter x0 n
+km_iter_is x0 n =
+    let same = closed km_iter.term x0 (number x0) refl n n refl in
+    sym (same)
+
+pub km_iter-returns-clause-haomega {𝓁} : km_iter-returns-clause-haomega-goal {𝓁}
+km_iter-returns-clause-haomega known v found =
+    ap number (known.run.ensures.exact v found) ∙ km_iter_is known.args.x0 known.args.n
+
+-- ---- exp_taylor
+
+exp_taylor_is : (n : ℕ) (x : Q) → number (exp_taylor.exact n x) ≡ specs.exp_taylor n x
+exp_taylor_is n x =
+    let same = closed exp_taylor.term n n refl x (number x) refl in
+    sym (same)
+
+pub exp_taylor-returns-clause-haomega {𝓁} : exp_taylor-returns-clause-haomega-goal {𝓁}
+exp_taylor-returns-clause-haomega known v found =
+    ap number (known.run.ensures.exact v found) ∙ exp_taylor_is known.args.n known.args.x
+
+-- ---- picard_iter
+
+picard_iter_is : (y0 : Q) (n : ℕ) → number (picard_iter.exact y0 n) ≡ specs.picard_iter y0 n
+picard_iter_is y0 n =
+    let same = closed picard_iter.term y0 (number y0) refl n n refl in
+    sym (same)
+
+pub picard_iter-returns-clause-haomega {𝓁} : picard_iter-returns-clause-haomega-goal {𝓁}
+picard_iter-returns-clause-haomega known v found =
+    ap number (known.run.ensures.exact v found) ∙ picard_iter_is known.args.y0 known.args.n
+
+-- ---- newton_iter
+
+newton_iter_is : (y : Q) (x0 : Q) (n : ℕ) → number (newton_iter.exact y x0 n) ≡ specs.newton_iter y x0 n
+newton_iter_is y x0 n =
+    let same = closed newton_iter.term y (number y) refl x0 (number x0) refl n n refl in
+    sym (same)
+
+pub newton_iter-returns-clause-haomega {𝓁} : newton_iter-returns-clause-haomega-goal {𝓁}
+newton_iter-returns-clause-haomega known v found =
+    ap number (known.run.ensures.exact v found) ∙ newton_iter_is known.args.y known.args.x0 known.args.n
+
+-- ---- ck_advection
+
+ck_advection_is : (j : ℕ) (k : ℕ) → number (ck_advection.exact j k) ≡ specs.ck_advection j k
+ck_advection_is j k =
+    let same = closed ck_advection.term j j refl k k refl in
+    sym (same)
+
+pub ck_advection-returns-clause-haomega {𝓁} : ck_advection-returns-clause-haomega-goal {𝓁}
+ck_advection-returns-clause-haomega known v found =
+    ap number (known.run.ensures.exact v found) ∙ ck_advection_is known.args.j known.args.k
+
+-- ---- harmonic_trajectory
+
+harmonic_trajectory_is : (s : Q × Q) (dt : Q) (n : ℕ) → point (harmonic_trajectory.exact s dt n) ≡ specs.harmonic_trajectory s dt n
+harmonic_trajectory_is s dt n =
+    let same = closed harmonic_trajectory.term s (point s) (refl, refl) dt (number dt) refl n n refl in
+    sym (both (same.0) (same.1))
+
+pub harmonic_trajectory-returns-clause-haomega {𝓁} : harmonic_trajectory-returns-clause-haomega-goal {𝓁}
+harmonic_trajectory-returns-clause-haomega known v found =
+    ap point (known.run.ensures.exact v found) ∙ harmonic_trajectory_is known.args.s known.args.dt known.args.n
+
+-- ---- heat_diffusion
+
+heat_diffusion_is : (left : Q) (here : Q) (right : Q) (r : Q) → number (heat_diffusion.exact left here right r) ≡ specs.heat_diffusion left here right r
+heat_diffusion_is left here right r =
+    let same = closed heat_diffusion.term left (number left) refl here (number here) refl right (number right) refl r (number r) refl in
+    sym (same)
+
+pub heat_diffusion-returns-clause-haomega {𝓁} : heat_diffusion-returns-clause-haomega-goal {𝓁}
+heat_diffusion-returns-clause-haomega known v found =
+    ap number (known.run.ensures.exact v found) ∙ heat_diffusion_is known.args.left known.args.here known.args.right known.args.r
+
+-- ---- What HAomega's soundness theorem says of the answers
+
+pub uni_cont-returns-clause-modulus {𝓁} : uni_cont-returns-clause-modulus-goal {𝓁}
+uni_cont-returns-clause-modulus known v found =
+    let j = known.args.j in
+    let n = known.args.n in
+    transport (ap (theorems.IsModulus j n) (sym (uni_cont-returns-clause-haomega known v found))) (theorems.uni_cont_modulus j n)
+
+pub banach_fixed_point-returns-clause-settles {𝓁} : banach_fixed_point-returns-clause-settles-goal {𝓁}
+banach_fixed_point-returns-clause-settles known v found =
+    let x0 = number known.args.x0 in
+    let k0 = known.args.k0 in
+    let n = known.args.n in
+    transport (ap (λ (a : ℕ × HAomega-Q). theorems.Settles x0 k0 n a.0 a.1) (sym (banach_fixed_point-returns-clause-haomega known v found)))
+      (theorems.banach_fixed_point_settles x0 k0 n)
+
+pub sqrt_index-returns-clause-root {𝓁} : sqrt_index-returns-clause-root-goal {𝓁}
+sqrt_index-returns-clause-root known v found =
+    let q = number known.args.q in
+    let n = known.args.n in
+    let bound = known.args.bound in
+    transport (ap (theorems.IsRoot q n bound) (sym (sqrt_index-returns-clause-haomega known v found)))
+      (theorems.sqrt_index-root q n bound)

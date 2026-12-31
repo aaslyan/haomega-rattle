@@ -720,7 +720,7 @@ theorem rct_residual_zero_lt (sys : List (Tm [] JetTy × JExprN)) (h : GPACSys s
   have hcongr := sfst_sbdEvalExpr_congr sys[v].2 sys.length hpv.1
     (fun u ↦ rctTrunc N (solFast sys u)) (solN sys) m fun u hu j hj ↦ by
       have hjN : j < N := by omega
-      dsimp only
+      try dsimp only
       rw [rctTrunc_lt hjN, solFast_val sys h u hu j]
   rw [hcongr, sub_self]
 

@@ -1,0 +1,29 @@
+load("@rattle//bazel:proofs.bzl", "rattle_logic")
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# Rattle's logic, and HAomega in AnTT. Lean's mathematics uses excluded middle and choice. `Prim.Axiom.ac` is listed because
+# the translated sources declare it, and nothing here uses it.
+rattle_logic(
+    name = "logic",
+    axioms = [
+        "Prim.Axiom.ac",
+        "Prim.Axiom.lem",
+        "ml.Base.Choice.eps",
+    ],
+    libraries = {"//sound/ml": "ml"},
+)
+
+# The engines of //:engines again, with contracts about HAomega's own terms and theorems.
+rattle_library(
+    name = "engines_sound",
+    axioms = [
+        "Prim.Axiom.lem",
+        "ml.Base.Choice.eps",
+    ],
+    logic = ":logic",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//:engines",
+        "@rattle//library/std",
+    ],
+)

@@ -212,8 +212,9 @@ def ftcAntiderivD : Deriv Ctx.nil ftcAntiderivFormula := by
         (.eq (.app F_witness .zero) (jetIntegAt c_top .zero)) := by
       have h := Deriv.convBeta (Δ := Ctx.nil.wk (σ := JetTy)) (c := .nat)
         (jetIntegAt c_top.wk (.var .here)) .zero
-      simpa [Tm.subst1, Tm.subst, Sub.ext, Sub.one, jetIntegAt, jetIntegStep,
-             Tm.wk_subst_ext, Tm.wk_subst_one] using h
+      simp [Tm.subst1, Tm.subst, Sub.ext, Sub.one, jetIntegAt, jetIntegStep,
+             Tm.wk_subst_ext, Tm.wk_subst_one] at h
+      exact h
     exact Deriv.transE hBeta0 (jetIntegZeroD c_top)
   · -- ∀ n, (n + 1) * F(n + 1) = (n + 1) * (c(n) / (n + 1)) via convBeta + jetFTC1_beta_iota_D
     refine Deriv.allI ?_
@@ -224,8 +225,9 @@ def ftcAntiderivD : Deriv Ctx.nil ftcAntiderivFormula := by
         (.eq (.app F_in (.succ n_in)) (jetIntegAt c_in (.succ n_in))) := by
       have h := Deriv.convBeta (Δ := (Ctx.nil.wk (σ := JetTy)).wk (σ := .nat)) (c := .nat)
         (jetIntegAt c_in.wk (.var .here)) (.succ n_in)
-      simpa [Tm.subst1, Tm.subst, Sub.ext, Sub.one, jetIntegAt, jetIntegStep,
-             Tm.wk_subst_ext, Tm.wk_subst_one] using h
+      simp [Tm.subst1, Tm.subst, Sub.ext, Sub.one, jetIntegAt, jetIntegStep,
+             Tm.wk_subst_ext, Tm.wk_subst_one] at h
+      exact h
     have hMul := qmulCongRight (.qnat (.succ n_in)) hBetaSucc
     exact Deriv.transE hMul (jetFTC1_beta_iota_D c_in n_in)
 
@@ -488,7 +490,7 @@ def varX : AnalyticJet where
     rw [majorant_iff_val]
     rcases n with _ | _ | k
     · dsimp [Jet.varX]; simp [Q.val_zero]
-    · dsimp [Jet.varX, fact]; rw [Q.val_ofNat]; norm_num
+    · dsimp [Jet.varX, fact]; change |(Q.ofNat 1).val| * 1 ≤ _; rw [Q.val_ofNat]; norm_num
     · dsimp [Jet.varX]; simp [Q.val_zero]
 
 /-- **Exponential Function $\exp(x) \in \mathcal{U}_{\mathbb{Q}}$** ($M = 0, R = 0$):

@@ -1,0 +1,58 @@
+-- The code computes binomial coefficients along a row and differences by one subtraction. The term computes the first by
+-- a recursion whose values are functions, and the second by repeated predecessors.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use cond, eqb, refl, ℕ, ◌+◌, ◌-◌, ◌≡◌
+from Rattle.engines.crate.proofs.Rounds use nat_rec_related
+from Rattle.engines.specs.Natural use binomial
+from Rattle.engines.specs.Rational use add, div, from_nat, mul, sub
+from Rattle.engines.specs.SystemT use nat_rec
+from Rattle.engines.specs.WeierstrassApprox use exact, loop2_step_exact, normal
+from Rattle.engines.types use rational-Q as Q
+from std.Path use ap, ap₂, sym, ◌∙◌
+
+abbrev raw_binomial : ℕ → ℕ → ℕ
+raw_binomial n =
+    nat_rec (λ k. nat_rec 1 (λ _ _. 0) k) (λ _ row k. nat_rec 1 (λ j _. row j + row (suc j)) k) n
+
+binomial_is : (n k : ℕ) → binomial n k ≡ raw_binomial n k
+binomial_is zero zero = refl
+binomial_is (suc n) zero = refl
+binomial_is zero (suc k) = refl
+binomial_is (suc n) (suc k) = ap₂ (λ (x y : ℕ). x + y) (binomial_is n k) (binomial_is n (suc k))
+
+difference_is : (n k : ℕ) → n - k ≡ nat_rec n (λ _ v. v - 1) k
+difference_is n zero = omega
+difference_is n (suc k) = let it = difference_is n k in omega it
+
+abbrev power : Q → ℕ → Q
+power x k = nat_rec (from_nat 1) (λ _ v. mul x v) k
+
+-- A round of the sum, for any coefficient and exponent.
+abbrev round : ℕ → Q → ℕ → Q → ℕ → ℕ → Q
+round n x k s c e =
+    let node = div (from_nat k) (from_nat n) in
+    add s (mul (mul node node) (mul (from_nat c) (mul (power x k) (power (sub (from_nat 1) x) e))))
+
+abbrev raw_sum : ℕ → Q → ℕ → Q
+raw_sum n x m = nat_rec (from_nat 0) (λ k s. round n x k s (raw_binomial n k) (nat_rec n (λ _ v. v - 1) k)) m
+
+sum_is : (n : ℕ) (x : Q) (m : ℕ)
+    → nat_rec (from_nat 0) (loop2_step_exact (from_nat n) n x (from_nat 1) (sub (from_nat 1) x)) m ≡ raw_sum n x m
+sum_is n x m =
+    nat_rec_related (λ s t. s ≡ t) {f = loop2_step_exact (from_nat n) n x (from_nat 1) (sub (from_nat 1) x)}
+      {g = λ k s. round n x k s (raw_binomial n k) (nat_rec n (λ _ v. v - 1) k)} refl
+      (λ k s t same.
+        ap (λ it. round n x k it (binomial n k) (n - k)) same
+        ∙ ap₂ (λ c e. round n x k t c e) (binomial_is n k) (difference_is n k)) m
+
+-- A recursion that ignores what came before.
+constant : (n : ℕ) (a b : Q) → cond (eqb n 0) a b ≡ nat_rec a (λ _ _. b) n
+constant zero a b = refl
+constant (suc n) a b = grind
+
+pub normal_is_term : (a0 a1 : ℕ) (a2 : Q) → normal a0 a1 a2 ≡ exact a0 a1 a2
+normal_is_term a0 a1 a2 =
+    let n = a1 + a0 in
+    let first = mul (from_nat 0) (from_nat 0) in
+    ap (λ (it : Q). (n, it))
+      (ap (λ it. cond (eqb n 0) first it) (sum_is n a2 (suc n)) ∙ constant n first (raw_sum n a2 (suc n)))

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Ara Aslyan
 -/
 import Mathlib.Logic.Function.Basic
+import Mathlib.Data.Nat.Notation
 
 /-!
 # Phase C: ordinal notations below `ε₀` and their order, at the value level

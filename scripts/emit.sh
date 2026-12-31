@@ -17,4 +17,5 @@ $LEAN -o ../olean/Terms.olean Terms.lean
 wait $!
 $LEAN --run Pilots.lean ../out
 S
-rsync -a server:work/haomega-rattle/build/emit/out/ crate/
+rsync -a --exclude=Printed.lean server:work/haomega-rattle/build/emit/out/ crate/
+rsync -a server:work/haomega-rattle/build/emit/out/Printed.lean lean/
