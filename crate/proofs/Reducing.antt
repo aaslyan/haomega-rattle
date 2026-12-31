@@ -1,0 +1,22 @@
+-- The goals of `rational::reduced`.
+from RattleGenerated.Prelude use ThisTarget
+mod Reducing ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from Rattle.engines.crate.needs use
+    rational-reduced-cast-divisor-goal, rational-reduced-overflow_sub-result-goal
+from Rattle.engines.crate.proofs.Euclid use gcd_bounds, whole_part
+from Rattle.engines.specs.Rational use gcd, magnitude
+from Rattle.core.specs.Lemmas.Auto use auto
+from RattleGenerated.Prelude use pos, ◌<ℤ◌, ◌<◌, ◌≤◌, ◌≡◌, ℤ, ℕ
+
+bounds : (n d : ℤ) (a b g : ℕ) → pos 0 <ℤ d → a ≡ magnitude n → b ≡ magnitude d → g ≡ gcd a b → 0 < g × g ≤ magnitude d
+bounds n d a b g positive is_a is_b is_g =
+    let whole : 0 < b = grind auto in let it = gcd_bounds a b whole in grind only (it, is_g, is_b)
+
+pub rational-reduced-cast-divisor {𝓁} : rational-reduced-cast-divisor-goal {𝓁}
+rational-reduced-cast-divisor known =
+    let it = bounds known.args.n known.args.d _ _ _ known.requires known.unsigned_abs.ensures.value
+      known.unsigned_abs-2.ensures.value known.gcd-g.ensures.value in
+    let range = known.ranges.d in
+    grind auto

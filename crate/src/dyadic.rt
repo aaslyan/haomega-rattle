@@ -1,0 +1,47 @@
+//! HAomega's dyadic numbers (`HAomega/Dyadics.lean`).
+
+use crate::rational::{Q, reduced};
+
+/// `mant / 2 ^ exp`.
+#[derive(Clone, Copy)]
+pub struct D {
+    pub mant: i128,
+    pub exp: u64,
+}
+
+fn halved(mant: i128, exp: u64) -> D
+    ensures { result ≡ specs.dyadic.of mant exp }
+{
+    let mut m = mant;
+    let mut e = exp;
+    while e > 0 {
+        if m % 2 != 0 {
+            return D { mant: m, exp: e };
+        }
+        m = m / 2;
+        e -= 1;
+    }
+    D { mant: m, exp: 0 }
+}
+
+pub fn from_nat(n: u64) -> D
+    ensures { result ≡ specs.dyadic.from_nat n }
+{
+    D { mant: n as i128, exp: 0 }
+}
+
+pub fn half(a: D) -> Option<D>
+    ensures { result ≡ specs.dyadic.checked_half a }
+{
+    let Some(exp) = a.exp.checked_add(1) else { return None; };
+    Some(halved(a.mant, exp))
+}
+
+pub fn to_q(a: D) -> Option<Q>
+    ensures { result ≡ specs.dyadic.checked_to_q a }
+{
+    if a.exp > 126 {
+        return None;
+    }
+    Some(reduced(a.mant, 1i128 << a.exp))
+}

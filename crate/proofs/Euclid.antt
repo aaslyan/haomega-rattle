@@ -1,0 +1,38 @@
+-- Facts about `gcd` of specs/Rational.antt.
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌, ◌-◌
+from RattleGenerated.Prelude use refl, ◌≡◌, ◌≢◌
+from Rattle.engines.specs.Rational use euclid, gcd
+from native.Nat use le-div_iff_mul-le, mod-lt
+
+pub enough : (k j a b : ℕ) → b ≤ k → b ≤ j → euclid k a b ≡ euclid j a b
+enough zero zero a b _ _ = refl
+enough zero (suc j) a zero _ _ = refl
+enough zero (suc j) a (suc b) p _ = absurd omega
+enough (suc k) zero a zero _ _ = refl
+enough (suc k) zero a (suc b) _ q = absurd omega
+enough (suc k) (suc j) a zero _ _ = refl
+enough (suc k) (suc j) a (suc b) p q =
+    let small = mod-lt a {m = suc b} omega in
+    enough k j (suc b) (a % suc b) omega omega
+
+pub gcd_round : (a b : ℕ) → b ≢ 0 → gcd b (a % b) ≡ gcd a b
+gcd_round a zero nonzero = absurd (nonzero refl)
+gcd_round a (suc b) _ =
+    let small = mod-lt a {m = suc b} omega in enough (a % suc b) b (suc b) (a % suc b) omega omega
+
+small : (k a b : ℕ) → b ≤ k → b < a → 0 < euclid k a b × euclid k a b ≤ a
+small zero a b p q = (omega, omega)
+small (suc k) a zero p q = (omega, omega)
+small (suc k) a (suc b) p q =
+    let rest = mod-lt a {m = suc b} omega in
+    let inner = small k (suc b) (a % suc b) omega rest in
+    (inner.0, omega)
+
+pub gcd_bounds : (a b : ℕ) → 0 < b → 0 < gcd a b × gcd a b ≤ b
+gcd_bounds a zero p = absurd omega
+gcd_bounds a (suc b) _ =
+    let rest = mod-lt a {m = suc b} omega in small b (suc b) (a % suc b) omega rest
+
+-- A part of a number isn't 0.
+pub whole_part : (n g : ℕ) → 0 < g → g ≤ n → 1 ≤ n / g
+whole_part n g positive below = (le-div_iff_mul-le positive).1 omega

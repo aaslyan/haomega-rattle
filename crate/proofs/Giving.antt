@@ -1,0 +1,56 @@
+-- Each checked operation gives the exact one's value.
+from Prim.Native.Nat use suc, ℕ
+from RattleGenerated.Prelude use Bool, Some, cond, false, true, ◌+◌, [], pos, ◌^◌, ◌∷◌
+from Rattle.engines.crate.proofs.Rounds use Gives, gives_bind, gives_guard, gives_some
+from Rattle.engines.specs.Dyadic use checked_to_q, checked_half, half, to_q
+from Rattle.engines.specs.Rational use
+    add, add_numbers, checked_add, checked_div, checked_less, checked_mul, checked_neg, checked_sub, div, div_numbers, is_negative, is_zero, quotient, guard, bind, zero_q, less, less_numbers, mul,
+    mul_numbers, neg, neg_numbers, sub
+from Rattle.engines.types use rational-Q as Q, dyadic-D as D
+use Rattle.engines.specs.Natural as natural
+
+pub add_gives : (a b : Q) → Gives (checked_add a b) (add a b)
+add_gives a b = gives_guard (add_numbers a b) (add a b)
+
+pub neg_gives : (a : Q) → Gives (checked_neg a) (neg a)
+neg_gives a = gives_guard (neg_numbers a) (neg a)
+
+pub sub_gives : (a b : Q) → Gives (checked_sub a b) (sub a b)
+sub_gives a b = gives_bind {next = λ minus. checked_add a minus} (neg_gives b) (add_gives a (neg b))
+
+pub mul_gives : (a b : Q) → Gives (checked_mul a b) (mul a b)
+mul_gives a b = gives_guard (mul_numbers a b) (mul a b)
+
+pub div_gives : (a b : Q) → Gives (checked_div a b) (div a b)
+div_gives a b = go (is_zero b) (is_negative b)
+  where
+    signed : (negative : Bool) → Gives (cond negative (checked_neg (quotient a b)) (Some (quotient a b)))
+        (cond negative (neg (quotient a b)) (quotient a b))
+    signed true = neg_gives (quotient a b)
+    signed false = gives_some (quotient a b)
+    go : (zero negative : Bool) → Gives
+        (cond zero (Some zero_q)
+          (bind (guard (div_numbers a b) (quotient a b)) (λ q. cond negative (checked_neg q) (Some q))))
+        (cond zero zero_q (cond negative (neg (quotient a b)) (quotient a b)))
+    go true _ = gives_some zero_q
+    go false negative =
+        gives_bind {next = λ q. cond negative (checked_neg q) (Some q)}
+          (gives_guard (div_numbers a b) (quotient a b)) (signed negative)
+
+pub less_gives : (a b : Q) → Gives (checked_less a b) (less a b)
+less_gives a b = gives_guard (less_numbers a b) (less a b)
+
+pub to_q_gives : (a : D) → Gives (checked_to_q a) (to_q a)
+to_q_gives a = gives_guard [ pos (2 ^ a.exp) ] (to_q a)
+
+pub half_gives : (a : D) → Gives (checked_half a) (half a)
+half_gives a x found = grind_qf only (found)
+
+pub fitting_gives : (n : ℕ) → Gives (natural.fitting n) n
+fitting_gives n x found = grind_qf only (found)
+
+pub succ_gives : (n : ℕ) → Gives (natural.checked_succ n) (suc n)
+succ_gives n = fitting_gives (suc n)
+
+pub add_nat_gives : (a b : ℕ) → Gives (natural.checked_add a b) (natural.add a b)
+add_nat_gives a b = fitting_gives (a + b)

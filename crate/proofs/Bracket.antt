@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Bracket ⦃this_target : ThisTarget⦄ where
+
+-- The scan of `sqrt_index` ends at a place where the test turns from 0 to 1.
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleGenerated.Prelude use Bool, cond, eqb, false, inl, inr, ltb, pos, refl, true, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleIntegers.Integer use ltb_ℤ, ◌*ℤ◌
+from Rattle.engines.crate.needs use roots-sqrt_index-returns-clause-bracket-goal
+from Rattle.engines.crate.proofs.SqrtIndexTerm use normal_is_term
+from Rattle.engines.specs.Dyadic use from_nat as dyadic_nat, half, to_q
+from Rattle.engines.specs.Rational use den, from_nat, less, mul
+from Rattle.engines.specs.Roots use IsAbove, IsAtMost
+from Rattle.engines.specs.SqrtIndex use exact, loop0_step_exact
+from Rattle.engines.specs.SystemT use nat_rec
+from Rattle.engines.types use dyadic-D as D, rational-Q as Q
+from std.Path use ap, sym, ◌∙◌
+
+-- Halving 1 n times gives 1 / 2 ^ n.
+halvings : (n : ℕ) → nat_rec (dyadic_nat 1) (λ _ s. half s) n ≡ record { mant = pos 1; exp = n }
+halvings zero = refl
+halvings (suc n) = ap half (halvings n)
+
+abbrev number : Bool → ℕ
+number it = cond it 1 0
+
+bit : (it : Bool) → (number it ≡ 0) ⊎ (number it ≡ 1)
+bit true = inr refl
+bit false = inl refl
+
+abbrev next : ℕ → ℕ → (ℕ × ℕ) → (ℕ × ℕ)
+next c m s = (c, cond (eqb c 0) 0 (cond (eqb s.0 0) m s.1))
+
+abbrev Found : (ℕ → ℕ) → ℕ → (ℕ × ℕ) → Type 0
+Found test m s = (s.0 ≡ test m) × ((s.0 ≡ 0) ⊎ (s.1 < m × (test s.1 ≡ 0) × (test (suc s.1) ≡ 1)))
+
+finds : (test : ℕ → ℕ) → ((k : ℕ) → (test k ≡ 0) ⊎ (test k ≡ 1)) → test 0 ≡ 0
+    → (n : ℕ) → Found test n (nat_rec (0, 0) (λ m s. next (test (suc m)) m s) n)
+finds test bits low zero = (sym low, inl refl)
+finds test bits low (suc n) =
+    let s = nat_rec (0, 0) (λ m s. next (test (suc m)) m s) n in
+    let before = finds test bits low n in
+    (refl, elim (bits (suc n)) [
+      | inl none ↦ inl none
+      | inr one ↦ inr (elim before.1 [
+          | inl fresh ↦
+            let at : cond (eqb (test (suc n)) 0) 0 (cond (eqb s.0 0) n s.1) ≡ n = grind only (one, fresh) in
+            (omega at, ap test at ∙ sym before.0 ∙ fresh, ap (λ k. test (suc k)) at ∙ one)
+          | inr old ↦
+            elim (bits n) [
+              | inl zero_now ↦
+                let at : cond (eqb (test (suc n)) 0) 0 (cond (eqb s.0 0) n s.1) ≡ n =
+                  grind only (one, before.0, zero_now) in
+                (omega at, ap test at ∙ zero_now, ap (λ k. test (suc k)) at ∙ one)
+              | inr one_now ↦
+                let at : cond (eqb (test (suc n)) 0) 0 (cond (eqb s.0 0) n s.1) ≡ s.1 =
+                  grind only (one, before.0, one_now) in
+                (omega (at, old.0), ap test at ∙ old.1, ap (λ k. test (suc k)) at ∙ old.2)
+            ]
+        ])
+    ])
+
+-- The scan, for a step of any size.
+abbrev above : Q → Q → ℕ → ℕ
+above q size k = let x = mul (from_nat k) size in less q (mul x x)
+
+abbrev scan : Q → ℕ → Q → ℕ
+scan q bound size = let s = loop0_step_exact q size in
+    cond (eqb (nat_rec (0, 0) s bound).0 0) 0 (nat_rec (0, 0) s bound).1
+
+scan_finds : (q : Q) (bound : ℕ) (size : Q) → above q size 0 ≡ 0 → above q size bound ≡ 1
+    → scan q bound size < bound × (above q size (scan q bound size) ≡ 0) × (above q size (suc (scan q bound size)) ≡ 1)
+scan_finds q bound size low high =
+    let s = nat_rec (0, 0) (loop0_step_exact q size) bound in
+    let found : Found (above q size) bound s = finds (above q size) (λ k. bit _) low bound in
+    let is : cond (eqb s.0 0) 0 s.1 ≡ s.1 = grind only (found.0, high) in
+    elim found.1 [
+      | inl none ↦ absurd (omega (none, found.0, high))
+      | inr it ↦
+        (omega (is, it.0), ap (above q size) is ∙ it.1, ap (λ k. above q size (suc k)) is ∙ it.2)
+    ]
+
+scan_is : (q : Q) (n bound : ℕ) → exact q n bound ≡ scan q bound (to_q (record { mant = pos 1; exp = n }))
+scan_is q n bound = sym (normal_is_term q n bound) ∙ ap (λ it. scan q bound (to_q it)) (halvings n)
+
+pub roots-sqrt_index-returns-clause-bracket {𝓁} : roots-sqrt_index-returns-clause-bracket-goal {𝓁}
+roots-sqrt_index-returns-clause-bracket known low high k found =
+    let q = known.args.q in
+    let size = to_q (record { mant = pos 1; exp = known.args.n }) in
+    let is = known.run.ensures.exact k found ∙ scan_is q known.args.n known.args.bound in
+    let it = scan_finds q known.args.bound size low high in
+    let after : k + 1 ≡ suc (scan q known.args.bound size) = omega is in
+    (omega (is, it.0), ap (above q size) is ∙ it.1, ap (above q size) after ∙ it.2)

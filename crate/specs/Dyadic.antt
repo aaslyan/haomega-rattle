@@ -1,0 +1,28 @@
+-- HAomega's dyadic numbers, as `HAomega/Dyadics.lean` defines them: `of`, `from_nat`, `half` and `to_q` are `D.of`,
+-- `D.ofNat`, `D.half` and `D.toQ`. The `checked_` versions are as in Rational.antt.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use None, Option, Some, [], cond, eqb, ltb, pos, ℕ, ℤ, ◌%◌, ◌^◌, ◌∷◌
+from RattleIntegers.Integer use magnitude, ◌/ℤ◌
+from Rattle.engines.types use rational-Q as Q, dyadic-D as D
+use Rattle.engines.specs.Rational as rational
+
+-- `mant / 2 ^ exp`, with the factors of two that both have taken out.
+abbrev pub of : ℤ → ℕ → D
+of mant zero = record { mant = mant; exp = 0 }
+of mant (suc exp) = cond (eqb (magnitude mant % 2) 0) (of (mant /ℤ pos 2) exp) (record { mant = mant; exp = suc exp })
+
+abbrev pub from_nat : ℕ → D
+from_nat n = record { mant = pos n; exp = 0 }
+
+abbrev pub half : D → D
+half a = of a.mant (suc a.exp)
+
+abbrev pub to_q : D → Q
+to_q a = rational.of a.mant (2 ^ a.exp)
+
+-- The exponent has to fit in `u64`.
+abbrev pub checked_half : D → Option D
+checked_half a = cond (ltb (suc a.exp) (2 ^ 64)) (Some (half a)) None
+
+abbrev pub checked_to_q : D → Option Q
+checked_to_q a = rational.guard [ pos (2 ^ a.exp) ] (to_q a)

@@ -1,0 +1,116 @@
+-- HAomega's rationals, as `HAomega/Rationals.lean` defines them. `of`, `add`, `neg`, `sub`, `mul`, `div` and `less` are
+-- `Q.of`, `Q.add`, `Q.neg`, `Q.sub`, `Q.mul`, `Q.div` and `Q.ltN`, on numbers without bounds. Each `checked_` version is what the
+-- code computes: the same value, or `None` if a number on the way to it doesn't fit in 128 bits.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, pos, true, ℕ, ℤ, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌+ℤ◌, ◌-◌,
+    ◌/◌, ◌∷◌
+pub from RattleIntegers.Integer use magnitude
+from RattleIntegers.Integer use leb_ℤ, ltb_ℤ, neg_ℤ, ◌/ℤ◌
+from Rattle.core.specs.Numbers.Int use greatest, least
+from Rattle.engines.types use rational-Q as Q
+
+-- Euclid's algorithm, as Lean's `Nat.gcd` runs it. `steps` bounds the number of rounds, and `b` is always enough.
+abbrev pub euclid : (steps : ℕ) → ℕ → ℕ → ℕ
+euclid zero a b = a
+euclid (suc steps) a zero = a
+euclid (suc steps) a (suc b) = euclid steps (suc b) (a % suc b)
+
+abbrev pub gcd : ℕ → ℕ → ℕ
+gcd a b = euclid b a b
+
+abbrev pub den : Q → ℕ
+den a = suc a.den_pred
+
+abbrev pub zero_q : Q
+zero_q = record { num = pos 0; den_pred = 0 }
+
+-- `n / d` in lowest terms. Lean's division `Int.tdiv` rounds toward zero, as `/ℤ` does.
+abbrev pub of : ℤ → ℕ → Q
+of n zero = zero_q
+of n (suc d) =
+    let g = gcd (magnitude n) (suc d) in
+    cond (eqb g 0) zero_q (record { num = n /ℤ pos g; den_pred = suc d / g - 1 })
+
+abbrev pub from_nat : ℕ → Q
+from_nat n = record { num = pos n; den_pred = 0 }
+
+abbrev pub add : Q → Q → Q
+add a b = of (a.num *ℤ pos (den b) +ℤ b.num *ℤ pos (den a)) (den a * den b)
+
+abbrev pub neg : Q → Q
+neg a = record { num = neg_ℤ a.num; den_pred = a.den_pred }
+
+abbrev pub sub : Q → Q → Q
+sub a b = add a (neg b)
+
+abbrev pub mul : Q → Q → Q
+mul a b = of (a.num *ℤ b.num) (den a * den b)
+
+abbrev pub is_zero : Q → Bool
+is_zero a = eqb (magnitude a.num) 0
+
+abbrev pub is_negative : Q → Bool
+is_negative a = ltb_ℤ a.num (pos 0)
+
+abbrev pub quotient : Q → Q → Q
+quotient a b = of (a.num *ℤ pos (den b)) (den a * magnitude b.num)
+
+abbrev pub div : Q → Q → Q
+div a b = cond (is_zero b) zero_q (cond (is_negative b) (neg (quotient a b)) (quotient a b))
+
+abbrev pub less : Q → Q → ℕ
+less a b = cond (ltb_ℤ (a.num *ℤ pos (den b)) (b.num *ℤ pos (den a))) 1 0
+
+-- Whether a number is one of `i128`.
+abbrev pub fits : ℤ → Bool
+fits n = leb_ℤ (least 128) n && leb_ℤ n (greatest 128)
+
+-- The value, if all the listed numbers fit.
+abbrev pub guard : {A : Type 0} → List ℤ → A → Option A
+guard [] value = Some value
+guard (n ∷ rest) value = cond (fits n) (guard rest value) None
+
+abbrev pub bind : {A B : Type 0} → Option A → (A → Option B) → Option B
+bind None next = None
+bind (Some value) next = next value
+
+-- The numbers that each operation computes on its way.
+abbrev pub add_numbers : Q → Q → List ℤ
+add_numbers a b =
+    let x = a.num *ℤ pos (den b) in
+    let y = b.num *ℤ pos (den a) in
+    [ pos (den a), pos (den b), x, y, x +ℤ y, pos (den a * den b) ]
+
+abbrev pub neg_numbers : Q → List ℤ
+neg_numbers a = [ neg_ℤ a.num ]
+
+abbrev pub mul_numbers : Q → Q → List ℤ
+mul_numbers a b = [ pos (den a), pos (den b), a.num *ℤ b.num, pos (den a * den b) ]
+
+abbrev pub div_numbers : Q → Q → List ℤ
+div_numbers a b =
+    [ pos (den a), pos (den b), a.num *ℤ pos (den b), pos (magnitude b.num), pos (den a * magnitude b.num) ]
+
+abbrev pub less_numbers : Q → Q → List ℤ
+less_numbers a b = [ pos (den a), pos (den b), a.num *ℤ pos (den b), b.num *ℤ pos (den a) ]
+
+abbrev pub checked_add : Q → Q → Option Q
+checked_add a b = guard (add_numbers a b) (add a b)
+
+abbrev pub checked_neg : Q → Option Q
+checked_neg a = guard (neg_numbers a) (neg a)
+
+abbrev pub checked_sub : Q → Q → Option Q
+checked_sub a b = bind (checked_neg b) (λ minus. checked_add a minus)
+
+abbrev pub checked_mul : Q → Q → Option Q
+checked_mul a b = guard (mul_numbers a b) (mul a b)
+
+abbrev pub checked_div : Q → Q → Option Q
+checked_div a b =
+    cond (is_zero b) (Some zero_q)
+      (bind (guard (div_numbers a b) (quotient a b)) (λ q. cond (is_negative b) (checked_neg q) (Some q)))
+
+abbrev pub checked_less : Q → Q → Option ℕ
+checked_less a b = guard (less_numbers a b) (less a b)

@@ -1,0 +1,98 @@
+//! `engines_cli < CASES`: one answer for each line, as numerators and denominators, or `None`.
+//! A line is an engine's name and its numbers: a rational is its numerator and its denominator less one.
+
+#![targets("x86_64-linux")]
+
+use std::io;
+use engines::{riemann_sqr, sqrt_index, symplectic_orbit, symplectic_step};
+use engines::{kepler, roots};
+use engines::rational::{self, Q};
+
+fn whole(words: &Vec<i128>, i: usize) -> u64 {
+    words[i] as u64
+}
+
+fn number(words: &Vec<i128>, i: usize) -> Q {
+    Q { num: words[i], den_pred: words[i + 1] as u128 }
+}
+
+fn point(words: &Vec<i128>, i: usize) -> (Q, Q) {
+    (number(words, i), number(words, i + 2))
+}
+
+#[unconfined]
+fn show(answer: Option<Q>) {
+    match answer {
+        Some(a) => println!("{} {}", a.num, a.den_pred),
+        None => println!("None"),
+    }
+}
+
+#[unconfined]
+fn show_state(answer: Option<((Q, Q), (Q, Q))>) {
+    match answer {
+        Some(s) => println!(
+            "{} {} {} {} {} {} {} {}",
+            s.0.0.num, s.0.0.den_pred, s.0.1.num, s.0.1.den_pred,
+            s.1.0.num, s.1.0.den_pred, s.1.1.num, s.1.1.den_pred
+        ),
+        None => println!("None"),
+    }
+}
+
+#[unconfined]
+fn show_whole(answer: Option<u64>) {
+    match answer {
+        Some(k) => println!("{}", k),
+        None => println!("None"),
+    }
+}
+
+#[unconfined]
+fn main() {
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let Ok(length) = io::stdin().read_line(&mut line) else { return; };
+        if length == 0 {
+            return;
+        }
+        let mut words = Vec::new();
+        let mut parts = line.trim().split(' ');
+        let Some(name) = parts.next() else { return; };
+        for part in parts {
+            let Ok(n) = part.parse::<i128>() else { println!("bad number"); return; };
+            words.push(n);
+        }
+        let w = &words;
+        if name == "riemann" {
+            show(riemann_sqr::run(number(w, 0), whole(w, 2)));
+        } else if name == "step" {
+            show_state(symplectic_step::run(point(w, 0), point(w, 4), number(w, 8), number(w, 10)));
+        } else if name == "orbit" {
+            show_state(symplectic_orbit::run(point(w, 0), point(w, 4), number(w, 8), number(w, 10), whole(w, 12)));
+        } else if name == "sqrt" {
+            show_whole(sqrt_index::run(number(w, 0), whole(w, 2), whole(w, 3)));
+        } else if name == "kepler_step" {
+            show_state(kepler::step(point(w, 0), point(w, 4), number(w, 8), number(w, 10)));
+        } else if name == "kepler_orbit" {
+            show_state(kepler::orbit(point(w, 0), point(w, 4), number(w, 8), number(w, 10), whole(w, 12)));
+        } else if name == "root" {
+            show_whole(roots::sqrt_index(number(w, 0), whole(w, 2), whole(w, 3)));
+        } else if name == "momentum" {
+            show(kepler::momentum(point(w, 0), point(w, 4)));
+        } else if name == "add" {
+            show(rational::add(number(w, 0), number(w, 2)));
+        } else if name == "sub" {
+            show(rational::sub(number(w, 0), number(w, 2)));
+        } else if name == "mul" {
+            show(rational::mul(number(w, 0), number(w, 2)));
+        } else if name == "div" {
+            show(rational::div(number(w, 0), number(w, 2)));
+        } else if name == "less" {
+            show_whole(rational::less(number(w, 0), number(w, 2)));
+        } else {
+            println!("bad name");
+        }
+    }
+}

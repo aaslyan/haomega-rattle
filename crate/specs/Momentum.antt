@@ -1,0 +1,12 @@
+-- Angular momentum, in exact arithmetic: `angularMomentum` of `HAomega/SymplecticKepler.lean`.
+from Rattle.engines.specs.Rational use bind, checked_mul, checked_sub, mul, sub
+from RattleGenerated.Prelude use Option
+from Rattle.engines.types use rational-Q as Q
+
+-- x * vy - y * vx, for a position (x, y) and a velocity (vx, vy).
+abbrev pub momentum : Q × Q → Q × Q → Q
+momentum r v = sub (mul r.0 v.1) (mul r.1 v.0)
+
+abbrev pub checked_momentum : Q × Q → Q × Q → Option Q
+checked_momentum r v =
+    bind (checked_mul r.0 v.1) (λ left. bind (checked_mul r.1 v.0) (λ right. checked_sub left right))

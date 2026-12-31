@@ -1,0 +1,8 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# `bazel build //:engines` proves every contract in src/. It allows no axioms and leaves nothing unproved.
+rattle_library(
+    name = "engines",
+    visibility = ["//visibility:public"],
+    deps = ["@rattle//library/std"],
+)

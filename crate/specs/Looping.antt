@@ -1,0 +1,9 @@
+-- Loops that may stop early because a number doesn't fit.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use Option, Some, ℕ
+from Rattle.engines.specs.Rational use bind
+
+-- The value after `n` rounds, or `None` if a round before that gives `None`.
+abbrev pub iterate : {A : Type 0} → (ℕ → A → Option A) → A → ℕ → Option A
+iterate step start zero = Some start
+iterate step start (suc n) = bind (iterate step start n) (step n)

@@ -1,0 +1,87 @@
+-- A symplectic step keeps the angular momentum, and so does an orbit.
+from RattleGenerated.Prelude use ThisTarget
+mod Conserved ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleGenerated.Prelude use refl, ◌≡◌
+from Rattle.engines.crate.needs use kepler-orbit-returns-clause-conserved-goal, kepler-step-returns-clause-conserved-goal
+from Rattle.engines.crate.proofs.Rounds use nat_rec_related
+from Rattle.engines.crate.proofs.Value use add_value, mul_value, same_sub, sub_value, value
+from Rattle.engines.specs.Momentum use momentum
+from Rattle.engines.specs.Rational use add, mul, sub
+from Rattle.engines.specs.SymplecticOrbit use exact as orbit
+from Rattle.engines.specs.SymplecticStep use exact as step
+from Rattle.engines.specs.SystemT use nat_rec
+from Rattle.engines.types use rational-Q as Q
+from RattleFloats.Solve.Rat use alike, atom, ring
+from reals.Rational.Rat use ℚ, ◌*◌, ◌+◌, ◌-◌
+from std.Path use ap, ap₂, sym, ◌∙◌
+
+-- The algebra, in the field of rationals: `symplectic_step_conserves_L` of HAomega, which Lean's `ring` proves.
+abbrev moved : (vx dt k x : ℚ) → ℚ
+moved vx dt k x = vx + dt * (k * x)
+
+algebra : (x y vx vy dt k : ℚ)
+    → (x + dt * moved vx dt k x) * moved vy dt k y - (y + dt * moved vy dt k y) * moved vx dt k x ≡ x * vy - y * vx
+algebra x y vx vy dt k = ring (reify atom) unfold alike in tt
+
+-- The same operations on values.
+add_is : (a b : Q) {x y : ℚ} → value a ≡ x → value b ≡ y → value (add a b) ≡ x + y
+add_is a b p q = add_value a b ∙ ap₂ (λ s t. s + t) p q
+
+mul_is : (a b : Q) {x y : ℚ} → value a ≡ x → value b ≡ y → value (mul a b) ≡ x * y
+mul_is a b p q = mul_value a b ∙ ap₂ (λ s t. s * t) p q
+
+sub_is : (a b : Q) {x y : ℚ} → value a ≡ x → value b ≡ y → value (sub a b) ≡ x - y
+sub_is a b p q = sub_value a b ∙ ap₂ (λ s t. s - t) p q
+
+abbrev faster : (v dt k r : Q) → Q
+faster v dt k r = add v (mul dt (mul k r))
+
+faster_is : (v dt k r : Q) → value (faster v dt k r) ≡ moved (value v) (value dt) (value k) (value r)
+faster_is v dt k r = add_is v _ refl (mul_is dt _ refl (mul_is k r refl refl))
+
+abbrev further : (r v dt k : Q) → Q
+further r v dt k = add r (mul dt (faster v dt k r))
+
+further_is : (r v dt k : Q)
+    → value (further r v dt k) ≡ value r + value dt * moved (value v) (value dt) (value k) (value r)
+further_is r v dt k = add_is r _ refl (mul_is dt _ refl (faster_is v dt k r))
+
+momentum_is : (r v : Q × Q) → value (momentum r v) ≡ value r.0 * value v.1 - value r.1 * value v.0
+momentum_is r v = sub_is _ _ (mul_is r.0 v.1 refl refl) (mul_is r.1 v.0 refl refl)
+
+same_value : (r v : Q × Q) (dt k : Q)
+    → value (momentum (step r v dt k).0 (step r v dt k).1) ≡ value (momentum r v)
+same_value r v dt k =
+    sub_is _ _
+      (mul_is _ _ (further_is r.0 v.0 dt k) (faster_is v.1 dt k r.1))
+      (mul_is _ _ (further_is r.1 v.1 dt k) (faster_is v.0 dt k r.0))
+    ∙ algebra (value r.0) (value r.1) (value v.0) (value v.1) (value dt) (value k)
+    ∙ sym (momentum_is r v)
+
+-- A step leaves the momentum the same `Q`, with the same numerator and denominator.
+pub step_conserves : (r v : Q × Q) (dt k : Q) → momentum (step r v dt k).0 (step r v dt k).1 ≡ momentum r v
+step_conserves r v dt k = 
+    let r' = (step r v dt k).0 in
+    let v' = (step r v dt k).1 in
+    same_sub (mul r'.0 v'.1) (mul r'.1 v'.0) (mul r.0 v.1) (mul r.1 v.0) (same_value r v dt k)
+
+pub orbit_conserves : (r v : Q × Q) (dt k : Q) (n : ℕ)
+    → momentum (orbit r v dt k n).0 (orbit r v dt k n).1 ≡ momentum r v
+orbit_conserves r v dt k n =
+    nat_rec_related (λ s _. momentum s.0 s.1 ≡ momentum r v) {a = (r, v)} {b = zero}
+      {f = λ _ s. step s.0 s.1 dt k} {g = λ _ t. t} refl
+      (λ _ s _ kept. step_conserves s.0 s.1 dt k ∙ kept) n
+
+pub kepler-step-returns-clause-conserved {𝓁} : kepler-step-returns-clause-conserved-goal {𝓁}
+kepler-step-returns-clause-conserved known after found =
+    let args = known.args in
+    let is = known.run.ensures.exact after found in
+    ap (λ s. momentum s.0 s.1) is ∙ step_conserves args.r args.v args.dt args.kappa
+
+pub kepler-orbit-returns-clause-conserved {𝓁} : kepler-orbit-returns-clause-conserved-goal {𝓁}
+kepler-orbit-returns-clause-conserved known after found =
+    let args = known.args in
+    let is = known.run.ensures.exact after found in
+    ap (λ s. momentum s.0 s.1) is ∙ orbit_conserves args.r args.v args.dt args.kappa args.n

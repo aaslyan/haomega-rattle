@@ -1,0 +1,97 @@
+-- The loop that the code runs gives the value of the extracted term. The term's state has more parts, which hold the
+-- evidence that the proof builds, and it tests numbers by recursion.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use cond, eqb, refl, ℕ, ◌+◌, ◌-◌, ◌≡◌
+from Rattle.engines.crate.proofs.Rounds use nat_rec_related
+from Rattle.engines.specs.Dyadic use from_nat as dyadic_nat, half, to_q
+from Rattle.engines.specs.Rational use from_nat, less, mul
+from Rattle.engines.specs.SqrtIndex use exact, loop0_step_exact, normal
+from Rattle.engines.specs.SystemT use nat_rec
+from Rattle.engines.types use rational-Q as Q
+from std.Path use ap, sym, ◌∙◌
+
+-- ---- The term's test for 0
+
+abbrev minus : ℕ → ℕ → ℕ
+minus x y = nat_rec x (λ _ v. nat_rec 0 (λ k _. k) v) y
+
+abbrev test : ℕ → ℕ
+test c = nat_rec 0 (λ _ _. 1) (minus c 0 + minus 0 c)
+
+minus_zero : (y : ℕ) → minus 0 y ≡ 0
+minus_zero zero = refl
+minus_zero (suc y) = ap (nat_rec 0 (λ k _. k)) (minus_zero y)
+
+-- 0 for 0, and 1 for any other number.
+abbrev tag : ℕ → ℕ
+tag zero = 0
+tag (suc _) = 1
+
+test_is : (c : ℕ) → test c ≡ tag c
+test_is zero = refl
+test_is (suc c) =
+    let gone = minus_zero (suc c) in
+    let sum : suc c + minus 0 (suc c) ≡ suc c = omega gone in
+    ap (nat_rec 0 (λ _ _. 1)) sum
+
+-- ---- The states
+
+abbrev Evidence : Type 0
+Evidence = ℕ × ((ℕ × Unit {0}) × (Unit {0} → Unit {0}))
+
+abbrev State : Type 0
+State = ℕ × (Unit {0} × Evidence)
+
+abbrev nothing : Evidence
+nothing = (0, ((0, tt), λ _. tt))
+
+abbrev raw_step : (ℕ → ℕ) → ℕ → State → State
+raw_step colour m t =
+    nat_rec (0, (tt, nothing))
+      (λ _ _. nat_rec (1, (tt, (m, ((0, tt), λ _. tt))))
+        (λ _ _. (1, (tt, (t.1.1.0, ((suc t.1.1.1.0.0, tt), t.1.1.1.1)))))
+        t.0)
+      (test (colour (suc m)))
+
+not_zero : {A : Type 0} (c : ℕ) (a b : A) → cond (eqb (suc c) 0) a b ≡ b
+not_zero c a b = grind
+
+-- The tags agree up to being 0, and the indices are equal.
+abbrev Same : (ℕ × ℕ) → State → Type 0
+Same s t = (tag s.0 ≡ tag t.0) × (s.1 ≡ t.1.1.0)
+
+abbrev next : ℕ → ℕ → (ℕ × ℕ) → (ℕ × ℕ)
+next c m s = (c, cond (eqb c 0) 0 (cond (eqb s.0 0) m s.1))
+
+keeps : (c e m : ℕ) (s : ℕ × ℕ) (t : State) → e ≡ tag c → Same s t
+    → Same (next c m s)
+        (nat_rec (0, (tt, nothing))
+          (λ _ _. nat_rec (1, (tt, (m, ((0, tt), λ _. tt))))
+            (λ _ _. (1, (tt, (t.1.1.0, ((suc t.1.1.1.0.0, tt), t.1.1.1.1)))))
+            t.0)
+          e)
+keeps zero zero m s t _ same = (refl, refl)
+keeps zero (suc e) m s t impossible same = absurd (omega impossible)
+keeps (suc c) zero m s t impossible same = absurd (omega impossible)
+keeps (suc c) (suc e) m (zero, i) (zero, (u, (j, more))) _ same = (refl, not_zero c 0 m)
+keeps (suc c) (suc e) m (zero, i) (suc b, (u, (j, more))) _ same = absurd (omega (same.0))
+keeps (suc c) (suc e) m (suc a, i) (zero, (u, (j, more))) _ same = absurd (omega (same.0))
+keeps (suc c) (suc e) m (suc a, i) (suc b, (u, (j, more))) _ same =
+    (refl, not_zero c 0 (cond (eqb (suc a) 0) m i) ∙ not_zero a m i ∙ same.1)
+
+read : (s : ℕ × ℕ) (t : State) → Same s t
+    → cond (eqb s.0 0) 0 s.1 ≡ (nat_rec nothing (λ _ _. t.1.1) t.0).0
+read (zero, i) (zero, more) same = refl
+read (zero, i) (suc b, more) same = absurd (omega (same.0))
+read (suc a, i) (zero, more) same = absurd (omega (same.0))
+read (suc a, i) (suc b, more) same = not_zero a 0 i ∙ same.1
+
+pub normal_is_term : (a0 : Q) (a1 a2 : ℕ) → normal a0 a1 a2 ≡ exact a0 a1 a2
+normal_is_term a0 a1 a2 =
+    let unit_size = to_q (nat_rec (dyadic_nat 1) (λ _ s. half s) a1) in
+    let colour : ℕ → ℕ = λ k. less a0 (mul (mul (from_nat k) unit_size) (mul (from_nat k) unit_size)) in
+    let start : State = (0, (tt, nothing)) in
+    let same : Same (nat_rec (0, 0) (loop0_step_exact a0 unit_size) a2) (nat_rec start (raw_step colour) a2) =
+      nat_rec_related Same {f = loop0_step_exact a0 unit_size} {g = raw_step colour} (refl, refl)
+        (λ m s t it. keeps (colour (suc m)) (test (colour (suc m))) m s t (test_is (colour (suc m))) it) a2 in
+    read _ _ same

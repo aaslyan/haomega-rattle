@@ -1,0 +1,32 @@
+//! The symplectic integrator, with the conservation law that its exact arithmetic obeys.
+
+use crate::rational;
+use crate::rational::Q;
+use crate::{symplectic_orbit, symplectic_step};
+
+/// One step from position `r` and velocity `v`. The angular momentum after it is the same number, not a near one.
+pub fn step(r: (Q, Q), v: (Q, Q), dt: Q, kappa: Q) -> Option<((Q, Q), (Q, Q))>
+    ensures checked { result ≡ specs.symplectic_step.checked r v dt kappa }
+    ensures exact { (after : _) → result ≡ Some after → after ≡ specs.symplectic_step.exact r v dt kappa }
+    ensures conserved { (after : _) → result ≡ Some after → specs.momentum after.0 after.1 ≡ specs.momentum r v }
+{
+    symplectic_step::run(r, v, dt, kappa)
+}
+
+/// `n` steps.
+pub fn orbit(r: (Q, Q), v: (Q, Q), dt: Q, kappa: Q, n: u64) -> Option<((Q, Q), (Q, Q))>
+    ensures checked { result ≡ specs.symplectic_orbit.checked r v dt kappa n }
+    ensures exact { (after : _) → result ≡ Some after → after ≡ specs.symplectic_orbit.exact r v dt kappa n }
+    ensures conserved { (after : _) → result ≡ Some after → specs.momentum after.0 after.1 ≡ specs.momentum r v }
+{
+    symplectic_orbit::run(r, v, dt, kappa, n)
+}
+
+pub fn momentum(r: (Q, Q), v: (Q, Q)) -> Option<Q>
+    ensures checked { result ≡ specs.checked_momentum r v }
+    ensures exact { (l : _) → result ≡ Some l → l ≡ specs.momentum r v }
+{
+    let Some(left) = rational::mul(r.0, v.1) else { return None; };
+    let Some(right) = rational::mul(r.1, v.0) else { return None; };
+    rational::sub(left, right)
+}

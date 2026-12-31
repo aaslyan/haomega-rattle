@@ -1,0 +1,187 @@
+-- The rational number that a `Q` stands for, in AnTT's field of rationals. The operations of specs/Rational.antt are
+-- those of the field, and equal numbers in lowest terms are the same `Q`.
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∣◌, ◌≤◌
+from RattleGenerated.Prelude use cond, eqb, false, pos, ℤ, ◌*ℤ◌, ◌+ℤ◌
+from RattleIntegers.Integer use magnitude, neg_ℤ, negative, negative_part, negsuc, positive_part, ◌/ℤ◌
+from RattleIntegers.Proofs.Integer use integers
+from Rattle.engines.crate.proofs.Euclid use gcd_bounds
+from Rattle.engines.specs.Rational use add, den, euclid, gcd, mul, neg, of, sub, zero_q
+from Rattle.engines.types use rational-Q as Q
+use native.Gcd
+from native.Gcd use Coprime, Coprime-div-gcd, gcd-dvd_left, gcd-dvd_right
+from native.Nat use div-mul_cancel, dvd-zero
+from native.Rat use Same-of_eq, mk, sound, ℚ
+use native.Rat
+from native.Rat.Frac use Frac, Lowest, Lowest-unique, Same, frac
+use native.Rat.Frac as Frac
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub parts : Q → Frac
+parts a = frac (positive_part a.num) (negative_part a.num) a.den_pred
+
+abbrev pub value : Q → ℚ
+value a = mk (parts a)
+
+-- ---- Lowest terms
+
+euclid_is : (k a b : ℕ) → euclid k a b ≡ native.Gcd.euclid k a b
+euclid_is zero a b = refl
+euclid_is (suc k) a zero = refl
+euclid_is (suc k) a (suc b) = euclid_is k (suc b) (a % suc b)
+
+gcd_is : (a b : ℕ) → gcd a b ≡ native.Gcd.gcd a b
+unfolding native.Gcd.gcd
+gcd_is a b = euclid_is b a b
+
+divides_left : (a b : ℕ) → gcd a b ∣ a
+divides_left a b = subst (λ g. g ∣ a) (sym (gcd_is a b)) (gcd-dvd_left a b)
+
+divides_right : (a b : ℕ) → gcd a b ∣ b
+divides_right a b = subst (λ g. g ∣ b) (sym (gcd_is a b)) (gcd-dvd_right a b)
+
+coprime : (a b : ℕ) → 0 < b → Coprime (a / gcd a b) (b / gcd a b)
+coprime a b positive =
+    subst (λ g. Coprime (a / g) (b / g)) (sym (gcd_is a b)) (Coprime-div-gcd a b positive)
+
+-- `of` without its cases for 0.
+abbrev over : ℤ → ℕ → Q
+over n d = record { num = n /ℤ pos (gcd (magnitude n) d); den_pred = d / gcd (magnitude n) d - 1 }
+
+of_is : (n : ℤ) (d : ℕ) → 0 < d → of n d ≡ over n d
+of_is n zero positive = absurd (omega positive)
+of_is n (suc d) _ =
+    let large = (gcd_bounds (magnitude n) (suc d) omega).0 in
+    let test : eqb (gcd (magnitude n) (suc d)) 0 ≡ false = grind only (large) in
+    ap (λ it. cond it zero_q (over n (suc d))) test
+
+negative_parts : (x : ℕ) → (positive_part (negative x) ≡ 0) × (negative_part (negative x) ≡ x)
+negative_parts zero = (refl, refl)
+negative_parts (suc x) = (refl, refl)
+
+-- The parts of a quotient.
+quotient_parts : (n : ℤ) (g : ℕ)
+    → (positive_part (n /ℤ pos g) ≡ positive_part n / g) × (negative_part (n /ℤ pos g) ≡ negative_part n / g)
+quotient_parts (pos m) g = (refl, grind)
+quotient_parts (negsuc m) g = let it = negative_parts (suc m / g) in (it.0 ∙ grind, it.1)
+
+divides_parts : (n : ℤ) (d : ℕ) → (gcd (magnitude n) d ∣ positive_part n) × (gcd (magnitude n) d ∣ negative_part n)
+divides_parts (pos m) d = (divides_left m d, dvd-zero _)
+divides_parts (negsuc m) d = (dvd-zero _, divides_left (suc m) d)
+
+whole : (d g : ℕ) → 0 < d → g ∣ d → suc (d / g - 1) ≡ d / g
+whole d g positive divides = go (d / g) (div-mul_cancel g divides)
+  where
+    go : (q : ℕ) → q * g ≡ d → suc (q - 1) ≡ q
+    go zero empty = absurd (omega (empty, positive))
+    go (suc q) _ = omega
+
+shared : (u d g : ℕ) → g ∣ u → g ∣ d → u / g * d ≡ u * (d / g)
+shared u d g in_u in_d = go (u / g) (d / g) (div-mul_cancel g in_u) (div-mul_cancel g in_d)
+  where
+    go : (v e : ℕ) → v * g ≡ u → e * g ≡ d → v * d ≡ u * e
+    go v e is_u is_d = omega (ap (λ (z : ℕ). v * z) is_d, ap (λ (z : ℕ). z * e) is_u)
+
+balanced : (P M p m d e e' fp fm fd : ℕ)
+    → p * d ≡ P * e → m * d ≡ M * e → e' ≡ e → fd ≡ d → P + fm ≡ fp + M
+    → p * fd + fm * e' ≡ fp * e' + m * fd
+balanced P M p m d e e' fp fm fd plus minus same_e same_d same_num =
+    let left : p * fd ≡ P * e = ap (λ (z : ℕ). p * z) same_d ∙ plus in
+    let right : m * fd ≡ M * e = ap (λ (z : ℕ). m * z) same_d ∙ minus in
+    let up : fm * e' ≡ fm * e = ap (λ (z : ℕ). fm * z) same_e in
+    let down : fp * e' ≡ fp * e = ap (λ (z : ℕ). fp * z) same_e in
+    let all : (P + fm) * e ≡ (fp + M) * e = ap (λ (z : ℕ). z * e) same_num in
+    omega (left, right, up, down, all)
+
+-- `over n d` is n / d.
+same_over : (n : ℤ) (d : ℕ) (f : Frac) → 0 < d → f.den ≡ d
+    → positive_part n + f.minus ≡ f.plus + negative_part n → Same (parts (over n d)) f
+same_over n d f positive same_den same_num =
+    let g = gcd (magnitude n) d in
+    let e = d / g in
+    let split = quotient_parts n g in
+    let in_n = divides_parts n d in
+    let in_d = divides_right (magnitude n) d in
+    let den_is = whole d g positive in_d in
+    let plus = ap (λ (z : ℕ). z * d) split.0 ∙ shared (positive_part n) d g in_n.0 in_d in
+    let minus = ap (λ (z : ℕ). z * d) split.1 ∙ shared (negative_part n) d g in_n.1 in_d in
+    balanced (positive_part n) (negative_part n) _ _ d e _ f.plus f.minus f.den plus minus den_is same_den same_num
+
+coprime_at : {u v u' v' : ℕ} → u ≡ u' → v ≡ v' → Coprime u v → Coprime u' v'
+coprime_at p q c k in_u in_v = c k (subst (λ z. k ∣ z) (sym p) in_u) (subst (λ z. k ∣ z) (sym q) in_v)
+
+lowest_over : (n : ℤ) (d : ℕ) → 0 < d → Lowest (parts (over n d))
+lowest_over (pos m) d positive = 
+    (omega, coprime_at omega (sym (whole d (gcd m d) positive (divides_right m d))) (coprime m d positive))
+lowest_over (negsuc m) d positive = 
+    let it = negative_parts (suc m / gcd (suc m) d) in
+    (omega (ap (λ (z : ℕ). z * negative_part (negative (suc m / gcd (suc m) d))) it.0),
+      coprime_at (omega (it.0, it.1)) (sym (whole d (gcd (suc m) d) positive (divides_right (suc m) d)))
+        (coprime (suc m) d positive))
+
+from_parts : (x y : ℤ) → positive_part x ≡ positive_part y → negative_part x ≡ negative_part y → x ≡ y
+from_parts (pos m) (pos n) p q = ap pos p
+from_parts (pos m) (negsuc n) p q = absurd (omega q)
+from_parts (negsuc m) (pos n) p q = absurd (omega q)
+from_parts (negsuc m) (negsuc n) p q = ap negsuc (omega q)
+
+parts_inj : (a b : Q) → parts a ≡ parts b → a ≡ b
+parts_inj a b same =
+    let num : a.num ≡ b.num = from_parts a.num b.num (ap (λ f. f.plus) same) (ap (λ f. f.minus) same) in
+    let den : a.den_pred ≡ b.den_pred = omega (ap (λ f. f.den) same) in
+    λ i. record { num = num i; den_pred = den i }
+
+-- ---- The operations
+
+of_value : (n : ℤ) (d : ℕ) (f : Frac) → 0 < d → f.den ≡ d
+    → positive_part n + f.minus ≡ f.plus + negative_part n → value (of n d) ≡ mk f
+of_value n d f positive same_den same_num =
+    ap value (of_is n d positive) ∙ sound (same_over n d f positive same_den same_num)
+
+product_parts : (x y : ℤ)
+    → positive_part (x *ℤ y) + (positive_part x * negative_part y + negative_part x * positive_part y)
+      ≡ positive_part x * positive_part y + negative_part x * negative_part y + negative_part (x *ℤ y)
+product_parts (pos m) (pos n) = omega
+product_parts (pos m) (negsuc n) = let it = negative_parts (m * suc n) in omega (it.0, it.1)
+product_parts (negsuc m) (pos n) = let it = negative_parts (suc m * n) in omega (it.0, it.1)
+product_parts (negsuc m) (negsuc n) = omega
+
+sum_parts : (x y : ℤ)
+    → positive_part (x +ℤ y) + (negative_part x + negative_part y)
+      ≡ positive_part x + positive_part y + negative_part (x +ℤ y)
+sum_parts x y = grind integers
+
+pub add_value : (a b : Q) → value (add a b) ≡ value a Rat.+ value b
+unfolding native.Rat.◌+◌
+add_value a b = of_value (a.num *ℤ pos (den b) +ℤ b.num *ℤ pos (den a)) (den a * den b) (Frac.add (parts a) (parts b)) omega refl (
+    let x = a.num *ℤ pos (den b) in
+    let y = b.num *ℤ pos (den a) in
+    omega (sum_parts x y, product_parts a.num (pos (den b)), product_parts b.num (pos (den a))))
+
+pub mul_value : (a b : Q) → value (mul a b) ≡ value a Rat.* value b
+unfolding native.Rat.◌*◌
+mul_value a b = of_value (a.num *ℤ b.num) (den a * den b) (Frac.mul (parts a) (parts b)) omega refl (product_parts a.num b.num)
+
+turned : (x : ℤ) → (positive_part (neg_ℤ x) ≡ negative_part x) × (negative_part (neg_ℤ x) ≡ positive_part x)
+turned (pos m) = negative_parts m
+turned (negsuc m) = (refl, refl)
+
+pub neg_value : (a : Q) → value (neg a) ≡ native.Rat.neg (value a)
+unfolding native.Rat.neg
+neg_value a =
+    let it = turned a.num in ap mk (λ i. frac (it.0 i) (it.1 i) a.den_pred)
+
+-- Two results in lowest terms with one value are the same.
+pub of_equal : (n m : ℤ) (d e : ℕ) → 0 < d → 0 < e → value (of n d) ≡ value (of m e) → of n d ≡ of m e
+of_equal n m d e p q same =
+    let left = of_is n d p in
+    let right = of_is m e q in
+    let there : value (over n d) ≡ value (over m e) = ap value (sym left) ∙ same ∙ ap value right in
+    left ∙ parts_inj _ _ (Lowest-unique _ _ (lowest_over n d p) (lowest_over m e q) (Same-of_eq _ _ there)) ∙ sym right
+
+pub sub_value : (a b : Q) → value (sub a b) ≡ value a Rat.+ native.Rat.neg (value b)
+sub_value a b = add_value a (neg b) ∙ ap (λ it. value a Rat.+ it) (neg_value b)
+
+pub same_sub : (a b c d : Q) → value (sub a b) ≡ value (sub c d) → sub a b ≡ sub c d
+same_sub a b c d =
+    of_equal (a.num *ℤ pos (den b) +ℤ neg_ℤ b.num *ℤ pos (den a)) (c.num *ℤ pos (den d) +ℤ neg_ℤ d.num *ℤ pos (den c))
+      (den a * den b) (den c * den d) omega omega

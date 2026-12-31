@@ -1,0 +1,90 @@
+-- The fragment of HAomega's System T that the engines use, and its evaluator: `Ty`, `Var`, `Tm`, `Env` and `Tm.eval` of
+-- `HAomega/Syntax.lean`, without ordinals, hydras and transfinite recursion. An engine's contract is about `eval` here.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use List, [], ℕ, ◌+◌, ◌-◌, ◌∷◌
+from Rattle.engines.types use rational-Q as Q, dyadic-D as D
+use Rattle.engines.specs.Rational as rational
+use Rattle.engines.specs.Dyadic as dyadic
+
+pub data Ty : Type 0 where
+  unit : Ty
+  nat : Ty
+  rat : Ty
+  dyad : Ty
+  arrow : Ty → Ty → Ty
+  prod : Ty → Ty → Ty
+
+abbrev pub interp : Ty → Type 0
+interp unit = Unit {0}
+interp nat = ℕ
+interp rat = Q
+interp dyad = D
+interp (arrow a b) = interp a → interp b
+interp (prod a b) = interp a × interp b
+
+-- A variable is its distance from the binder.
+pub data Var : List Ty → Ty → Type 0 where
+  here : {Γ : List Ty} {a : Ty} → Var (a ∷ Γ) a
+  there : {Γ : List Ty} {a b : Ty} → Var Γ a → Var (b ∷ Γ) a
+
+-- A `lamT` names the type that it binds, so that a printed term needs no other types.
+pub data Tm : List Ty → Ty → Type 0 where
+  varT : {Γ : List Ty} {a : Ty} → Var Γ a → Tm Γ a
+  lamT : {Γ : List Ty} {b : Ty} (a : Ty) → Tm (a ∷ Γ) b → Tm Γ (arrow a b)
+  appT : {Γ : List Ty} {a b : Ty} → Tm Γ (arrow a b) → Tm Γ a → Tm Γ b
+  starT : {Γ : List Ty} → Tm Γ unit
+  pairT : {Γ : List Ty} {a b : Ty} → Tm Γ a → Tm Γ b → Tm Γ (prod a b)
+  fstT : {Γ : List Ty} {a b : Ty} → Tm Γ (prod a b) → Tm Γ a
+  sndT : {Γ : List Ty} {a b : Ty} → Tm Γ (prod a b) → Tm Γ b
+  zeroT : {Γ : List Ty} → Tm Γ nat
+  succT : {Γ : List Ty} → Tm Γ nat → Tm Γ nat
+  addT : {Γ : List Ty} → Tm Γ nat → Tm Γ nat → Tm Γ nat
+  recNatT : {Γ : List Ty} {a : Ty} → Tm Γ a → Tm Γ (arrow nat (arrow a a)) → Tm Γ nat → Tm Γ a
+  predT : {Γ : List Ty} → Tm Γ nat → Tm Γ nat
+  qnatT : {Γ : List Ty} → Tm Γ nat → Tm Γ rat
+  qaddT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ rat
+  qsubT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ rat
+  qmulT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ rat
+  qltT : {Γ : List Ty} → Tm Γ rat → Tm Γ rat → Tm Γ nat
+  dnatT : {Γ : List Ty} → Tm Γ nat → Tm Γ dyad
+  dhalfT : {Γ : List Ty} → Tm Γ dyad → Tm Γ dyad
+  dtoqT : {Γ : List Ty} → Tm Γ dyad → Tm Γ rat
+
+abbrev pub Env : List Ty → Type 0
+Env [] = Unit {0}
+Env (a ∷ Γ) = interp a × Env Γ
+
+abbrev pub look : {Γ : List Ty} {a : Ty} → Var Γ a → Env Γ → interp a
+look here env = env.0
+look (there v) env = look v env.1
+
+-- Lean's `Nat.rec`: the step takes the index, then the value so far.
+abbrev pub nat_rec : {A : Type 0} → A → (ℕ → A → A) → ℕ → A
+nat_rec start step zero = start
+nat_rec start step (suc n) = step n (nat_rec start step n)
+
+abbrev pub eval : {Γ : List Ty} {a : Ty} → Tm Γ a → Env Γ → interp a
+eval (varT v) env = look v env
+eval (lamT a t) env = λ x. eval t (x, env)
+eval (appT f t) env = eval f env (eval t env)
+eval starT env = tt
+eval (pairT s t) env = (eval s env, eval t env)
+eval (fstT t) env = (eval t env).0
+eval (sndT t) env = (eval t env).1
+eval zeroT env = 0
+eval (succT t) env = suc (eval t env)
+eval (addT s t) env = eval s env + eval t env
+eval (recNatT z s n) env = nat_rec (eval z env) (eval s env) (eval n env)
+eval (predT t) env = eval t env - 1
+eval (qnatT t) env = rational.from_nat (eval t env)
+eval (qaddT s t) env = rational.add (eval s env) (eval t env)
+eval (qsubT s t) env = rational.sub (eval s env) (eval t env)
+eval (qmulT s t) env = rational.mul (eval s env) (eval t env)
+eval (qltT s t) env = rational.less (eval s env) (eval t env)
+eval (dnatT t) env = dyadic.from_nat (eval t env)
+eval (dhalfT t) env = dyadic.half (eval t env)
+eval (dtoqT t) env = dyadic.to_q (eval t env)
+
+-- A closed term's value.
+abbrev pub run : {a : Ty} → Tm [] a → interp a
+run t = eval t tt

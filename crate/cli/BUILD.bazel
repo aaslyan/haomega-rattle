@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Runs the engines on lines of test cases (tests/differential.py). This program has no theorem of its own: `proved = False`
+# is only for its reading and printing. The engines that it calls are //:engines, which is proved.
+rattle_binary(
+    name = "engines_cli",
+    o3 = True,
+    proved = False,
+    deps = [
+        "//:engines",
+        "@rattle//library/std",
+    ],
+)

@@ -1,0 +1,17 @@
+//! Exact arithmetic engines from HAomega. Every function returns the exact answer, or `None` if a number on the way to
+//! it doesn't fit its machine type.
+
+#![targets("x86_64-linux")]
+#![total]
+
+pub mod natural;
+pub mod rational;
+pub mod dyadic;
+// Written by lean/EmitRattle.lean.
+pub mod riemann_sqr;
+pub mod symplectic_step;
+pub mod symplectic_orbit;
+pub mod sqrt_index;
+// The pilots with their theorems.
+pub mod kepler;
+pub mod roots;

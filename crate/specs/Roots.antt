@@ -1,0 +1,18 @@
+-- What it means to approximate a square root.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use pos, ℕ, ◌≡◌
+from Rattle.engines.specs.Dyadic use to_q
+from Rattle.engines.specs.Rational use from_nat, less, mul
+from Rattle.engines.types use dyadic-D as D, rational-Q as Q
+
+-- (k / 2 ^ n)²
+abbrev pub square_at : (n k : ℕ) → Q
+square_at n k = let x = mul (from_nat k) (to_q (record { mant = pos 1; exp = n })) in mul x x
+
+-- (k / 2 ^ n)² ≤ q, as the test that q isn't less
+abbrev pub IsAtMost : (n k : ℕ) → Q → Type 0
+IsAtMost n k q = less q (square_at n k) ≡ 0
+
+-- q < (k / 2 ^ n)²
+abbrev pub IsAbove : (n k : ℕ) → Q → Type 0
+IsAbove n k q = less q (square_at n k) ≡ 1

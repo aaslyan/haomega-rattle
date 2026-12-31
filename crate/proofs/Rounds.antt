@@ -1,0 +1,62 @@
+-- Loops that stop early, and what `Some` says about the exact value.
+from Prim.Native.Nat use suc, zero, ℕ, ◌≤◌
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, [], cond, false, inl, inr, refl, true, ℤ, ◌≡◌, ◌∷◌, ◌⊎◌, ◌<◌
+from Rattle.engines.specs.Looping use iterate
+from Rattle.engines.specs.Rational use bind, fits, guard
+from Rattle.engines.specs.SystemT use nat_rec
+from std.Path use ap, sym, ◌∙◌
+
+-- After a round that fails, every later one does.
+pub iterate_stuck : {A : Type 0} (step : ℕ → A → Option A) (start : A) (k n : ℕ)
+    → iterate step start k ≡ None → k ≤ n → iterate step start n ≡ None
+iterate_stuck step start k zero failed below = grind_qf only (failed, below)
+iterate_stuck step start k (suc n) failed below =
+    let cases : (k ≡ suc n) ⊎ (k ≤ n) = omega in
+    elim cases [
+      | inl same ↦ ap (iterate step start) (sym same) ∙ failed
+      | inr less ↦ ap (λ it. bind it (step n)) (iterate_stuck step start k n failed less)
+    ]
+
+-- `o` is `None` or has the value `v`.
+abbrev pub Gives : {A : Type 0} → Option A → A → Type 0
+Gives {A} o v = (x : A) → o ≡ Some x → x ≡ v
+
+-- The round that fails decides the answer.
+pub stops_here : {A : Type 0} (step : ℕ → A → Option A) (start s : A) (k n : ℕ)
+    → iterate step start k ≡ Some s → step k s ≡ None → k < n → iterate step start n ≡ None
+stops_here step start s k n so_far failed below =
+    iterate_stuck step start (suc k) n (ap (λ it. bind it (step k)) so_far ∙ failed) omega
+
+pub gives_bind : {A B : Type 0} {o : Option A} {v : A} {next : A → Option B} {w : B}
+    → Gives o v → Gives (next v) w → Gives (bind o next) w
+gives_bind {A} {B} {o} {v} {next} {w} first then = go o refl
+  where
+    go : (it : Option A) → o ≡ it → Gives (bind it next) w
+    go None _ x impossible = grind_qf only (impossible)
+    go (Some y) is x found = then x (ap next (sym (first y is)) ∙ found)
+
+pub gives_iterate : {A : Type 0} {try : ℕ → A → Option A} {step : ℕ → A → A} {start : A}
+    → ((k : ℕ) (s : A) → Gives (try k s) (step k s))
+    → (n : ℕ) → Gives (iterate try start n) (nat_rec start step n)
+gives_iterate each zero = λ x found. grind_qf only (found)
+gives_iterate {try} {step} {start} each (suc n) =
+    gives_bind {next = try n} (gives_iterate each n) (each n (nat_rec start step n))
+
+pub gives_guard : {A : Type 0} (numbers : List ℤ) (v : A) → Gives (guard numbers v) v
+gives_guard [] v = λ x found. grind_qf only (found)
+gives_guard {A} (n ∷ rest) v = go (fits n) (gives_guard rest v)
+  where
+    go : (it : Bool) → Gives (guard rest v) v → Gives (cond it (guard rest v) None) v
+    go true inner = inner
+    go false _ = λ x impossible. grind_qf only (impossible)
+
+pub gives_some : {A : Type 0} (v : A) → Gives (Some v) v
+gives_some v x found = grind_qf only (found)
+
+-- Two recursions keep a relation that each step keeps.
+pub nat_rec_related : {A B : Type 0} (Same : A → B → Type 0) {a : A} {b : B} {f : ℕ → A → A} {g : ℕ → B → B}
+    → Same a b → ((k : ℕ) (s : A) (t : B) → Same s t → Same (f k s) (g k t))
+    → (n : ℕ) → Same (nat_rec a f n) (nat_rec b g n)
+nat_rec_related Same start each zero = start
+nat_rec_related Same {a} {b} {f} {g} start each (suc n) =
+    each n (nat_rec a f n) (nat_rec b g n) (nat_rec_related Same {f = f} {g = g} start each n)

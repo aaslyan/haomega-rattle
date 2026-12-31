@@ -1,0 +1,21 @@
+-- System T's natural numbers. The `checked_` versions give `None` where the result doesn't fit in `u64`.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use None, Option, Some, cond, ltb, ℕ, ◌+◌, ◌-◌, ◌^◌
+
+abbrev pub add : ℕ → ℕ → ℕ
+add a b = a + b
+
+abbrev pub pred : ℕ → ℕ
+pred n = n - 1
+
+abbrev pub sub : ℕ → ℕ → ℕ
+sub a b = a - b
+
+abbrev pub fitting : ℕ → Option ℕ
+fitting n = cond (ltb n (2 ^ 64)) (Some n) None
+
+abbrev pub checked_succ : ℕ → Option ℕ
+checked_succ n = fitting (suc n)
+
+abbrev pub checked_add : ℕ → ℕ → Option ℕ
+checked_add a b = fitting (a + b)

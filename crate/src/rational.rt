@@ -1,0 +1,110 @@
+//! HAomega's rationals (`HAomega/Rationals.lean`) on 128-bit numbers.
+
+/// `num / (den_pred + 1)`. The denominator is stored less one, as in Lean, so that every value of the type is a rational.
+#[derive(Clone, Copy)]
+pub struct Q {
+    pub num: i128,
+    pub den_pred: u128,
+}
+
+pub fn gcd(a: u128, b: u128) -> u128
+    ensures { result ≡ specs.rational.gcd a b }
+{
+    let mut x = a;
+    let mut y = b;
+    while y != 0 {
+        let rest = x % y;
+        x = y;
+        y = rest;
+    }
+    x
+}
+
+/// `n / d` in lowest terms.
+pub(crate) fn reduced(n: i128, d: i128) -> Q
+    requires { pos 0 <ℤ d }
+    ensures { result ≡ specs.rational.of n (specs.rational.magnitude d) }
+{
+    let g = gcd(n.unsigned_abs(), d.unsigned_abs());
+    let divisor = g as i128;
+    Q { num: n / divisor, den_pred: (d / divisor) as u128 - 1 }
+}
+
+fn denominator(a: Q) -> Option<i128>
+    ensures { result ≡ specs.rational.guard (pos (specs.rational.den a) ∷ []) (pos (specs.rational.den a)) }
+{
+    if a.den_pred < 170141183460469231731687303715884105727 {
+        Some((a.den_pred + 1) as i128)
+    } else {
+        None
+    }
+}
+
+pub fn from_nat(n: u64) -> Q
+    ensures { result ≡ specs.rational.from_nat n }
+{
+    Q { num: n as i128, den_pred: 0 }
+}
+
+pub fn add(a: Q, b: Q) -> Option<Q>
+    ensures { result ≡ specs.rational.checked_add a b }
+{
+    let Some(da) = denominator(a) else { return None; };
+    let Some(db) = denominator(b) else { return None; };
+    let Some(x) = a.num.checked_mul(db) else { return None; };
+    let Some(y) = b.num.checked_mul(da) else { return None; };
+    let Some(n) = x.checked_add(y) else { return None; };
+    let Some(d) = da.checked_mul(db) else { return None; };
+    Some(reduced(n, d))
+}
+
+pub fn neg(a: Q) -> Option<Q>
+    ensures { result ≡ specs.rational.checked_neg a }
+{
+    let Some(num) = a.num.checked_neg() else { return None; };
+    Some(Q { num: num, den_pred: a.den_pred })
+}
+
+pub fn sub(a: Q, b: Q) -> Option<Q>
+    ensures { result ≡ specs.rational.checked_sub a b }
+{
+    let Some(minus) = neg(b) else { return None; };
+    add(a, minus)
+}
+
+pub fn mul(a: Q, b: Q) -> Option<Q>
+    ensures { result ≡ specs.rational.checked_mul a b }
+{
+    let Some(da) = denominator(a) else { return None; };
+    let Some(db) = denominator(b) else { return None; };
+    let Some(n) = a.num.checked_mul(b.num) else { return None; };
+    let Some(d) = da.checked_mul(db) else { return None; };
+    Some(reduced(n, d))
+}
+
+/// `a / b`, and 0 where `b` is 0, as in Lean.
+pub fn div(a: Q, b: Q) -> Option<Q>
+    ensures { result ≡ specs.rational.checked_div a b }
+{
+    if b.num == 0 {
+        return Some(from_nat(0));
+    }
+    let Some(da) = denominator(a) else { return None; };
+    let Some(db) = denominator(b) else { return None; };
+    let Some(n) = a.num.checked_mul(db) else { return None; };
+    let Some(size) = (if b.num < 0 { b.num.checked_neg() } else { Some(b.num) }) else { return None; };
+    let Some(d) = da.checked_mul(size) else { return None; };
+    let q = reduced(n, d);
+    if b.num < 0 { neg(q) } else { Some(q) }
+}
+
+/// 1 if `a < b`, and 0 if not: System T has no other truth values.
+pub fn less(a: Q, b: Q) -> Option<u64>
+    ensures { result ≡ specs.rational.checked_less a b }
+{
+    let Some(da) = denominator(a) else { return None; };
+    let Some(db) = denominator(b) else { return None; };
+    let Some(x) = a.num.checked_mul(db) else { return None; };
+    let Some(y) = b.num.checked_mul(da) else { return None; };
+    if x < y { Some(1) } else { Some(0) }
+}

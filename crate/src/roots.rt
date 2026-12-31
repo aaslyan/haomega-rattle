@@ -1,0 +1,17 @@
+//! Square roots, with the theorem that HAomega's proof establishes about them.
+
+use crate::rational::Q;
+use crate::sqrt_index;
+
+/// The `k` below `bound` with `(k / 2^n)² ≤ q < ((k + 1) / 2^n)²`. As in HAomega, the caller has to know a bound whose
+/// square is above `q`: without that, `bracket` says nothing.
+pub fn sqrt_index(q: Q, n: u64, bound: u64) -> Option<u64>
+    ensures checked { result ≡ specs.sqrt_index.checked q n bound }
+    ensures exact { (k : ℕ) → result ≡ Some k → k ≡ specs.sqrt_index.exact q n bound }
+    ensures bracket {
+        specs.IsAtMost n 0 q → specs.IsAbove n bound q →
+        (k : ℕ) → result ≡ Some k → k < bound × specs.IsAtMost n k q × specs.IsAbove n (k + 1) q
+    }
+{
+    sqrt_index::run(q, n, bound)
+}

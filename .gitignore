@@ -1,0 +1,15 @@
+# Builds
+build/
+bazel-*
+.lake/
+*.olean
+*.ilean
+*.oantt
+__pycache__/
+# Haskell objects
+*.hi
+*.o
+# Local
+.DS_Store
+.syncthing*
+*.sync-conflict-*

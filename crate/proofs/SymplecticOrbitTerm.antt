@@ -1,0 +1,16 @@
+-- The code keeps the state as four numbers, and the term as two pairs.
+from Prim.Native.Nat use ℕ
+from RattleGenerated.Prelude use refl, ◌≡◌
+from Rattle.engines.crate.proofs.Rounds use nat_rec_related
+from Rattle.engines.specs.SymplecticOrbit use exact, loop0_step_exact, normal
+from Rattle.engines.specs.SymplecticStep use exact as step_exact
+from Rattle.engines.types use rational-Q as Q
+from std.Path use ap
+
+abbrev nested : (Q × Q × Q × Q) → ((Q × Q) × (Q × Q))
+nested s = ((s.0, s.1), (s.2, s.3))
+
+pub normal_is_term : (a0 a1 : Q × Q) (a2 a3 : Q) (a4 : ℕ) → normal a0 a1 a2 a3 a4 ≡ exact a0 a1 a2 a3 a4
+normal_is_term a0 a1 a2 a3 a4 =
+    nat_rec_related (λ s t. nested s ≡ t) {f = loop0_step_exact a2 a3} {g = λ _ t. step_exact t.0 t.1 a2 a3} refl
+      (λ k s t same. ap (λ it. step_exact it.0 it.1 a2 a3) same) a4
