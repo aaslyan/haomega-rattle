@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Times the engines for scripts/bench.sh. `proved = False` is for this program's own code. The engines that it calls are
+# //:engines, which is proved.
+rattle_binary(
+    name = "engines_bench",
+    o3 = True,
+    proved = False,
+    deps = [
+        "//:engines",
+        "@rattle//library/std",
+    ],
+)

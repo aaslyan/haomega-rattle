@@ -20,7 +20,7 @@ Built: checked rationals and dyadics, the emitter, the engines `riemann_sqr`, `s
 Changed from the plan: contracts are equalities with the term's value, and AnTT checks the emitter's simplification, so no
 Lean proof of it is needed (SPEC, section 4). `div` is proved for the rationals, but the emitter doesn't print it yet.
 
-## M2: remaining engines and full soundness (this review)
+## M2: remaining engines and full soundness (done)
 
 Built: division, binomials and ten more engines; the port of HAomega to Lean 4.35; its soundness theorem, with rationals, in
 AnTT; and `crate/sound`, whose contracts are about HAomega's own evaluator and theorems. `docs/TRUST.md` says what each engine's
@@ -31,11 +31,13 @@ about `uniCont`, `banachFixedPoint` and `sqrtIndex`.
 
 Not done: a theorem that says something about Weierstrass between 0 and 1, or about the engines that have none.
 
-## M3: benchmark
+## M3: benchmark (this review)
 
-Rattle at O3, GHC at `-O2` and compiled `Tm.eval`, on one pinned core, with equal inputs that fit `i128`. Report the
-median and range in ns/op, and allocations. GHC uses unbounded integers and Rattle checked 128-bit ones; the table must
-say so.
+`scripts/bench.sh` times all engines in Rattle at O3, GHC at `-O2` and compiled `Tm.eval`, on one CPU and the same inputs.
+`docs/BENCHMARKS.md` has the results and says which ratios compare equal work.
+
+Not done: Haskell written by hand to share what the emitter shares, timing at a fixed clock (it needs root), and latency of
+single calls.
 
 ## Decisions taken for M1
 

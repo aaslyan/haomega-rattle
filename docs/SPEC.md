@@ -1,6 +1,6 @@
 # SPEC: HAomega to Rattle and AnTT
 
-Status: M2, 2026-12-30. Sections 4 and 5 describe what is built; the rest is M0's survey. "Measured" means it was run on
+Status: M3, 2026-12-30. Sections 4 and 5 describe what is built; the rest is M0's survey. "Measured" means it was run on
 `server` (x86-64 Linux); "read" means it was taken from the sources and not run.
 
 ## 1. Findings that change the brief

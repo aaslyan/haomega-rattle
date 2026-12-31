@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# From the Mac: every check of milestones 1 and 2. It takes about 9 minutes on the server; the first run takes longer.
+# From the Mac: every check. scripts/bench.sh is for the times. It takes about 9 minutes on the server; the first run takes longer.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 bad=0
@@ -13,7 +13,7 @@ echo "== generated files"; before="$(generated)"
 scripts/emit.sh > "$logs/emit" 2>&1 && [[ "$(generated)" == "$before" ]] && echo "the emitter gives the same files again" \
   || { tail -20 "$logs/emit"; echo "the emitter fails, or its files were changed"; bad=1; }
 { scripts/port.sh && ssh server 'JOBS=12 work/haomega-rattle/scripts/translate_full.sh'; } > "$logs/full" 2>&1 & full=$!
-out="$(scripts/dev.sh build //:engines //cli:engines_cli)"; echo "== engines, full build"; echo "$out"
+out="$(scripts/dev.sh build //:engines //cli:engines_cli //bench:engines_bench)"; echo "== engines, full build"; echo "$out"
 wait $full || bad=1; echo "== HAomega on Lean 4.35, and in AnTT"; grep -E 'modules compiled|failed|kept|^ +[0-9]+ |PASSED|FAILED' "$logs/full"
 grep -q '^PASSED' "$logs/full" || { tail -20 "$logs/full"; exit 1; }
 [[ "$out" == "exit 0"* ]] || exit 1

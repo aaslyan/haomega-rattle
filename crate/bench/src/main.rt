@@ -1,0 +1,200 @@
+//! `engines_bench print WORK FILE` answers the cases in FILE. `engines_bench time WORK FILE SAMPLES NANOSECONDS WARMUP` times them.
+//!
+//! bench/Bench.hs and bench/Bench.lean do the same work, and bench/bench.py compares the answers and checksums. It is a
+//! measurement, not the product.
+
+#![targets("x86_64-linux")]
+#![dialect(Rust)]
+
+use std::env;
+use std::fs;
+use std::hint::black_box;
+use std::time::Instant;
+use engines::{banach_fixed_point, ck_advection, exp_taylor, harmonic_trajectory, heat_diffusion};
+use engines::{km_iter, newton_iter, picard_iter, uni_cont, weierstrass_approx};
+use engines::{riemann_sqr, sqrt_index, symplectic_orbit, symplectic_step};
+use engines::rational::Q;
+
+type Point = (Q, Q);
+
+fn whole(words: &Vec<i128>, i: usize) -> u64 {
+    words[i] as u64
+}
+
+fn number(words: &Vec<i128>, i: usize) -> Q {
+    Q { num: words[i], den_pred: words[i + 1] as u128 }
+}
+
+fn point(words: &Vec<i128>, i: usize) -> Point {
+    (number(words, i), number(words, i + 2))
+}
+
+fn mix(sum: u64, x: u64) -> u64 {
+    sum.wrapping_mul(6364136223846793005).wrapping_add(x)
+}
+
+/// An engine's answer: its part of the checksum, and its text.
+trait Answer {
+    fn mixed(&self, sum: u64) -> u64;
+    fn text(&self) -> String;
+}
+
+impl Answer for u64 {
+    fn mixed(&self, sum: u64) -> u64 {
+        mix(sum, *self)
+    }
+    fn text(&self) -> String {
+        format!("{}", self)
+    }
+}
+
+impl Answer for Q {
+    fn mixed(&self, sum: u64) -> u64 {
+        mix(mix(sum, self.num as u64), (self.den_pred as u64).wrapping_add(1))
+    }
+    fn text(&self) -> String {
+        format!("{} {}", self.num, self.den_pred)
+    }
+}
+
+impl<A: Answer, B: Answer> Answer for (A, B) {
+    fn mixed(&self, sum: u64) -> u64 {
+        self.1.mixed(self.0.mixed(sum))
+    }
+    fn text(&self) -> String {
+        format!("{} {}", self.0.text(), self.1.text())
+    }
+}
+
+struct Task {
+    lines: Vec<Vec<i128>>,
+    samples: usize,
+    nanoseconds: u64,
+    warmup: u64,
+}
+
+fn passes<A: Copy, R: Answer, F: Fn(A) -> Option<R>>(cases: &Vec<A>, run: &F, count: u64, start: u64) -> u64 {
+    let mut sum = start;
+    for _ in 0..count {
+        for case in cases {
+            match run(black_box(*case)) {
+                Some(answer) => sum = black_box(answer).mixed(sum),
+                None => panic!("an answer doesn't fit"),
+            }
+        }
+    }
+    sum
+}
+
+/// Doubles the number of passes until a sample is long enough and the warm-up is over, and then takes the samples. The
+/// checksum covers every call.
+fn work<A: Copy, R: Answer, P: Fn(&Vec<i128>) -> A, F: Fn(A) -> Option<R>>(task: &Task, parse: P, run: F) {
+    let mut cases = Vec::new();
+    for line in &task.lines {
+        cases.push(parse(line));
+    }
+    if task.samples == 0 {
+        for case in &cases {
+            match run(*case) {
+                Some(answer) => println!("{}", answer.text()),
+                None => println!("None"),
+            }
+        }
+        return;
+    }
+    let begin = Instant::now();
+    let mut count = 1;
+    let mut total = 0;
+    let mut sum = 0;
+    loop {
+        let start = Instant::now();
+        sum = passes(&cases, &run, count, sum);
+        let spent = start.elapsed().as_nanos() as u64;
+        total += count;
+        if spent < task.nanoseconds {
+            count *= 2;
+        } else if begin.elapsed().as_nanos() as u64 >= task.warmup {
+            break;
+        }
+    }
+    let mut spent = Vec::new();
+    for _ in 0..task.samples {
+        let start = Instant::now();
+        sum = passes(&cases, &run, count, sum);
+        spent.push(start.elapsed().as_nanos() as u64);
+        total += count;
+    }
+    println!("passes {} {}", count, total);
+    println!("sum {}", sum);
+    for time in &spent {
+        println!("{}", time);
+    }
+}
+
+fn argument(arguments: &mut env::Args) -> String {
+    String::from_utf8(arguments.next_bytes().unwrap().to_vec()).unwrap()
+}
+
+fn main() {
+    let mut arguments = env::args();
+    let _program = arguments.next_bytes();
+    let mode = argument(&mut arguments);
+    let name = argument(&mut arguments);
+    let text = String::from_utf8(fs::read(argument(&mut arguments)).unwrap()).unwrap();
+    let mut task = Task { lines: Vec::new(), samples: 0, nanoseconds: 0, warmup: 0 };
+    if mode == "time" {
+        task.samples = argument(&mut arguments).parse::<usize>().unwrap();
+        task.nanoseconds = argument(&mut arguments).parse::<u64>().unwrap();
+        task.warmup = argument(&mut arguments).parse::<u64>().unwrap();
+    }
+    for line in text.lines() {
+        let mut words = Vec::new();
+        for word in line.split(' ') {
+            words.push(word.parse::<i128>().unwrap());
+        }
+        task.lines.push(words);
+    }
+    let t = &task;
+    match name.as_str() {
+        "nothing" => work(t, |w| number(w, 0), |a: Q| Some(a)),
+        "riemann" => work(t, |w| (number(w, 0), whole(w, 2)), |a: (Q, u64)| riemann_sqr::run(a.0, a.1)),
+        "step" => work(
+            t,
+            |w| (point(w, 0), point(w, 4), number(w, 8), number(w, 10)),
+            |a: (Point, Point, Q, Q)| symplectic_step::run(a.0, a.1, a.2, a.3),
+        ),
+        "orbit" => work(
+            t,
+            |w| (point(w, 0), point(w, 4), number(w, 8), number(w, 10), whole(w, 12)),
+            |a: (Point, Point, Q, Q, u64)| symplectic_orbit::run(a.0, a.1, a.2, a.3, a.4),
+        ),
+        "sqrt" => work(t, |w| (number(w, 0), whole(w, 2), whole(w, 3)), |a: (Q, u64, u64)| sqrt_index::run(a.0, a.1, a.2)),
+        "uni_cont" => work(t, |w| (whole(w, 0), whole(w, 1)), |a: (u64, u64)| uni_cont::run(a.0, a.1)),
+        "banach" => work(
+            t,
+            |w| (number(w, 0), whole(w, 2), whole(w, 3)),
+            |a: (Q, u64, u64)| banach_fixed_point::run(a.0, a.1, a.2),
+        ),
+        "weierstrass" => work(
+            t,
+            |w| (whole(w, 0), whole(w, 1), number(w, 2)),
+            |a: (u64, u64, Q)| weierstrass_approx::run(a.0, a.1, a.2),
+        ),
+        "km" => work(t, |w| (number(w, 0), whole(w, 2)), |a: (Q, u64)| km_iter::run(a.0, a.1)),
+        "taylor" => work(t, |w| (whole(w, 0), number(w, 1)), |a: (u64, Q)| exp_taylor::run(a.0, a.1)),
+        "picard" => work(t, |w| (number(w, 0), whole(w, 2)), |a: (Q, u64)| picard_iter::run(a.0, a.1)),
+        "newton" => work(t, |w| (number(w, 0), number(w, 2), whole(w, 4)), |a: (Q, Q, u64)| newton_iter::run(a.0, a.1, a.2)),
+        "ck" => work(t, |w| (whole(w, 0), whole(w, 1)), |a: (u64, u64)| ck_advection::run(a.0, a.1)),
+        "harmonic" => work(
+            t,
+            |w| (point(w, 0), number(w, 4), whole(w, 6)),
+            |a: (Point, Q, u64)| harmonic_trajectory::run(a.0, a.1, a.2),
+        ),
+        "heat" => work(
+            t,
+            |w| (number(w, 0), number(w, 2), number(w, 4), number(w, 6)),
+            |a: (Q, Q, Q, Q)| heat_diffusion::run(a.0, a.1, a.2, a.3),
+        ),
+        _ => panic!("bad name"),
+    }
+}

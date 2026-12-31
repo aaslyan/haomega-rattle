@@ -1,6 +1,6 @@
 # TRUST: what is proved, and what that rests on
 
-Status: M2, 2026-12-30. `scripts/check_all.sh` repeats every check named here.
+Status: M3, 2026-12-30. The code and theorems are those of M2. `scripts/check_all.sh` repeats every check named here.
 
 There are two Rattle crates. `engines` has the code, and contracts that use no axioms. `engines_sound` (`crate/sound`) calls
 the same code and has contracts about HAomega's own terms and theorems, translated from Lean. Those use axioms.
@@ -156,4 +156,4 @@ The emitter is not trusted, and neither is `printTm`.
   `i128` and `u128` values.
 - The wrong versions are refused by Rattle's quick trial, which the unchanged crates pass. They don't go through a full
   build each.
-- No timing was measured. That is M3.
+- `docs/BENCHMARKS.md` has times. They are measurements, and no theorem here is about time or memory.
